@@ -16,6 +16,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -58,11 +60,15 @@ import com.cleangoal.app.core.ui.LocalAutoHideTopBarOnScroll
 import com.cleangoal.app.core.ui.LocalCurrentDestination
 import com.cleangoal.app.core.ui.LocalFloatingNavBarBottomPadding
 import com.cleangoal.app.core.ui.PureCapsuleTabStrip
+import com.cleangoal.app.core.ui.TopBarCollapseMath
+import com.cleangoal.app.core.ui.collapsibleTopBarContainerHeight
 import com.cleangoal.app.core.ui.PureFloatingIconButton
 import com.cleangoal.app.core.ui.PureSegmentedPillBar
 import kotlinx.coroutines.launch
 
 private val COMPETITION_SUB_TABS = listOf("积分榜", "射手榜", "助攻榜", "赛程")
+private val CompetitionTitleBarHeight = 64.dp
+private val CompetitionCapsuleStripHeight = 42.dp // 34.dp pill + 4.dp * 2 vertical padding
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -113,6 +119,27 @@ fun CompetitionScreen(
                 label = comp.name,
                 logoUrl = comp.logoUrl,
             )
+        }
+    }
+    val density = LocalDensity.current
+    val collapsibleHeightPx = TopBarCollapseMath.collapsibleHeaderHeightPx(
+        brandRowHeightPx = with(density) { CompetitionTitleBarHeight.roundToPx().toFloat() },
+        capsuleStripHeightPx = with(density) { CompetitionCapsuleStripHeight.roundToPx().toFloat() },
+        showCapsuleStrip = useChainedPager,
+    )
+
+    // Outer Column already reserves statusBarsPadding(); collapse title + league strip to 0 below it.
+    SideEffect {
+        val limit = TopBarCollapseMath.heightOffsetLimitPx(collapsibleHeightPx)
+        if (topBarScrollBehavior.state.heightOffsetLimit != limit) {
+            topBarScrollBehavior.state.heightOffsetLimit = limit
+        }
+        val clamped = TopBarCollapseMath.clampHeightOffset(
+            heightOffsetPx = topBarScrollBehavior.state.heightOffset,
+            heightOffsetLimitPx = limit,
+        )
+        if (topBarScrollBehavior.state.heightOffset != clamped) {
+            topBarScrollBehavior.state.heightOffset = clamped
         }
     }
 
@@ -207,153 +234,165 @@ fun CompetitionScreen(
             )
             .statusBarsPadding(),
     ) {
-        TopAppBar(
-            navigationIcon = {
-                if (!isTopLevelTab && onBackClick != null) {
-                    PureFloatingIconButton(
-                        onClick = onBackClick,
-                        contentDescription = "返回",
-                        icon = Icons.AutoMirrored.Rounded.ArrowBack,
-                        modifier = Modifier.padding(start = 12.dp),
-                    )
-                }
-            },
-            title = {
-                Text(
-                    text = if (isTopLevelTab) {
-                        "数据"
-                    } else {
-                        uiState.selectedCompetitionName.ifBlank { "赛事数据" }
-                    },
-                    style = if (isTopLevelTab) {
-                        MaterialTheme.typography.headlineSmall
-                    } else {
-                        MaterialTheme.typography.titleLarge
-                    },
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = if (!isTopLevelTab) Modifier.padding(start = 6.dp) else Modifier,
-                )
-            },
-            actions = {
-                // Capsule season dropdown selector
-                if (uiState.seasons.isNotEmpty()) {
-                    Box {
-                        Surface(
-                            onClick = { showSeasonMenu = true },
-                            shape = RoundedCornerShape(999.dp),
-                            color = colorScheme.surfaceContainerLow,
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(2.dp),
-                            ) {
-                                Text(
-                                    text = uiState.selectedSeasonName.ifBlank { "赛季" },
-                                    style = MaterialTheme.typography.labelMedium.tabular(),
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = colorScheme.onSurface,
-                                )
-                                Icon(
-                                    imageVector = Icons.Rounded.ExpandMore,
-                                    contentDescription = "选择赛季",
-                                    tint = colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(16.dp),
-                                )
-                            }
-                        }
-
-                        DropdownMenu(
-                            expanded = showSeasonMenu,
-                            onDismissRequest = { showSeasonMenu = false },
-                        ) {
-                            uiState.seasons.forEach { season ->
-                                val selected = season.seasonId == uiState.selectedSeasonId
-                                DropdownMenuItem(
-                                    text = {
-                                        Text(
-                                            text = season.seasonName,
-                                            style = MaterialTheme.typography.bodyMedium.tabular(),
-                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
-                                            color = if (selected) colorScheme.primary else colorScheme.onSurface,
-                                        )
-                                    },
-                                    trailingIcon = if (selected) {
-                                        {
-                                            Icon(
-                                                imageVector = Icons.Rounded.Check,
-                                                contentDescription = null,
-                                                tint = colorScheme.primary,
-                                                modifier = Modifier.size(16.dp),
-                                            )
-                                        }
-                                    } else {
-                                        null
-                                    },
-                                    onClick = {
-                                        showSeasonMenu = false
-                                        viewModel.selectSeason(season.seasonId)
-                                    },
-                                )
-                            }
-                        }
-                    }
-                    Spacer(modifier = Modifier.width(8.dp))
-                }
-
-                // Favorite competition star toggle
-                if (uiState.selectedCompetitionId.isNotBlank()) {
-                    PureFloatingIconButton(
-                        onClick = viewModel::toggleFavoriteCurrentCompetition,
-                        contentDescription = if (uiState.isCurrentFavorite) "取消关注赛事" else "关注赛事",
-                        icon = if (uiState.isCurrentFavorite) {
-                            Icons.Rounded.Star
-                        } else {
-                            Icons.Rounded.StarBorder
-                        },
-                        tint = if (uiState.isCurrentFavorite) {
-                            pureColors.yellowCard
-                        } else {
-                            colorScheme.onSurfaceVariant
-                        },
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                }
-
-                if (isTopLevelTab) {
-                    PureFloatingIconButton(
-                        onClick = onSearchClick,
-                        contentDescription = "搜索赛事与球队",
-                        icon = Icons.Rounded.Search,
-                    )
-                }
-                Spacer(modifier = Modifier.width(12.dp))
-            },
-            colors = TopAppBarDefaults.topAppBarColors(
-                containerColor = colorScheme.background,
+        // Title bar and league capsule strip collapse together inside one container.
+        Surface(
+            modifier = Modifier.collapsibleTopBarContainerHeight(
+                heightOffsetPx = if (autoHideTopBarEnabled) topBarScrollBehavior.state.heightOffset else 0f,
+                minVisibleHeightPx = 0,
             ),
-            scrollBehavior = if (autoHideTopBarEnabled) topBarScrollBehavior else null,
-        )
+            color = colorScheme.background,
+            tonalElevation = 0.dp,
+        ) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                TopAppBar(
+                    navigationIcon = {
+                        if (!isTopLevelTab && onBackClick != null) {
+                            PureFloatingIconButton(
+                                onClick = onBackClick,
+                                contentDescription = "返回",
+                                icon = Icons.AutoMirrored.Rounded.ArrowBack,
+                                modifier = Modifier.padding(start = 12.dp),
+                            )
+                        }
+                    },
+                    title = {
+                        Text(
+                            text = if (isTopLevelTab) {
+                                "数据"
+                            } else {
+                                uiState.selectedCompetitionName.ifBlank { "赛事数据" }
+                            },
+                            style = if (isTopLevelTab) {
+                                MaterialTheme.typography.headlineSmall
+                            } else {
+                                MaterialTheme.typography.titleLarge
+                            },
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = if (!isTopLevelTab) Modifier.padding(start = 6.dp) else Modifier,
+                        )
+                    },
+                    actions = {
+                        // Capsule season dropdown selector
+                        if (uiState.seasons.isNotEmpty()) {
+                            Box {
+                                Surface(
+                                    onClick = { showSeasonMenu = true },
+                                    shape = RoundedCornerShape(999.dp),
+                                    color = colorScheme.surfaceContainerLow,
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(2.dp),
+                                    ) {
+                                        Text(
+                                            text = uiState.selectedSeasonName.ifBlank { "赛季" },
+                                            style = MaterialTheme.typography.labelMedium.tabular(),
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = colorScheme.onSurface,
+                                        )
+                                        Icon(
+                                            imageVector = Icons.Rounded.ExpandMore,
+                                            contentDescription = "选择赛季",
+                                            tint = colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.size(16.dp),
+                                        )
+                                    }
+                                }
 
-        // Unified capsule league selector strip (mirrors FrostedFloatingNavBar)
-        if (useChainedPager) {
-            PureCapsuleTabStrip(
-                items = capsuleItems,
-                selectedIndex = currentCompIndex,
-                onSelect = { targetCompIdx ->
-                    val targetFlat = CompetitionPagerMath.flatPageFor(targetCompIdx, currentSubTabIndex)
-                    val targetComp = uiState.competitions.getOrNull(targetCompIdx)
-                    if (targetComp != null) {
-                        viewModel.ensureCompetitionLoaded(targetComp.competitionId)
-                    }
-                    coroutineScope.launch {
-                        pagerState.animateScrollToPage(targetFlat)
-                    }
-                },
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
-            )
+                                DropdownMenu(
+                                    expanded = showSeasonMenu,
+                                    onDismissRequest = { showSeasonMenu = false },
+                                ) {
+                                    uiState.seasons.forEach { season ->
+                                        val selected = season.seasonId == uiState.selectedSeasonId
+                                        DropdownMenuItem(
+                                            text = {
+                                                Text(
+                                                    text = season.seasonName,
+                                                    style = MaterialTheme.typography.bodyMedium.tabular(),
+                                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                                                    color = if (selected) colorScheme.primary else colorScheme.onSurface,
+                                                )
+                                            },
+                                            trailingIcon = if (selected) {
+                                                {
+                                                    Icon(
+                                                        imageVector = Icons.Rounded.Check,
+                                                        contentDescription = null,
+                                                        tint = colorScheme.primary,
+                                                        modifier = Modifier.size(16.dp),
+                                                    )
+                                                }
+                                            } else {
+                                                null
+                                            },
+                                            onClick = {
+                                                showSeasonMenu = false
+                                                viewModel.selectSeason(season.seasonId)
+                                            },
+                                        )
+                                    }
+                                }
+                            }
+                            Spacer(modifier = Modifier.width(8.dp))
+                        }
+
+                        // Favorite competition star toggle
+                        if (uiState.selectedCompetitionId.isNotBlank()) {
+                            PureFloatingIconButton(
+                                onClick = viewModel::toggleFavoriteCurrentCompetition,
+                                contentDescription = if (uiState.isCurrentFavorite) "取消关注赛事" else "关注赛事",
+                                icon = if (uiState.isCurrentFavorite) {
+                                    Icons.Rounded.Star
+                                } else {
+                                    Icons.Rounded.StarBorder
+                                },
+                                tint = if (uiState.isCurrentFavorite) {
+                                    pureColors.yellowCard
+                                } else {
+                                    colorScheme.onSurfaceVariant
+                                },
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                        }
+
+                        if (isTopLevelTab) {
+                            PureFloatingIconButton(
+                                onClick = onSearchClick,
+                                contentDescription = "搜索赛事与球队",
+                                icon = Icons.Rounded.Search,
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(12.dp))
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = colorScheme.background,
+                    ),
+                    scrollBehavior = null,
+                )
+
+                // Unified capsule league selector strip (mirrors FrostedFloatingNavBar)
+                if (useChainedPager) {
+                    PureCapsuleTabStrip(
+                        items = capsuleItems,
+                        selectedIndex = currentCompIndex,
+                        onSelect = { targetCompIdx ->
+                            val targetFlat = CompetitionPagerMath.flatPageFor(targetCompIdx, currentSubTabIndex)
+                            val targetComp = uiState.competitions.getOrNull(targetCompIdx)
+                            if (targetComp != null) {
+                                viewModel.ensureCompetitionLoaded(targetComp.competitionId)
+                            }
+                            coroutineScope.launch {
+                                pagerState.animateScrollToPage(targetFlat)
+                            }
+                        },
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
+                    )
+                }
+            }
         }
 
         // Liquid sliding pill bar for the 4 clean sub-tabs (1:1 finger tracking)

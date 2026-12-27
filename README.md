@@ -26,14 +26,16 @@
   - **比赛**：跨联赛左右滑动、首屏直达「今天」、基于 Compose 原生 key 锚点的零闪烁双向连续时间轴（前插更早赛果 / 自动续载后续赛程）、防剧透开关。
   - **数据**：扁平化 `联赛 × 子页签` 跨联赛连锁滑动（积分榜 / 射手榜 / 助攻榜 / 赛程）。
   - **主队 & 本地管理**：专属主队主页、本地收藏、阅读历史、实时自定义屏蔽词、省流量无图模式与缓存清理。
+- **顶栏与频道横栏联动隐藏**：资讯、比赛、数据页的标题栏与频道/联赛胶囊横栏在下滑浏览时一起收起，上滑一起恢复（可在设置中关闭）。
+- **检查更新与应用内更新**：入口位于「我的 → 关于与开源许可」，检查本项目 GitHub Releases 最新版本；当发行版提供 APK 与 `SHA256SUMS` 资产时，支持应用内直接下载、实时进度显示与 SHA-256 完整性核验后调起系统安装器（需用户开启系统「安装未知应用」权限并确认），也支持浏览器打开发布页下载。
 
 ## 数据源配置解耦
 
-应用本身不内置任何抓取样本、第三方图床静态链接或商业接口文档。运行时请求的基础地址集中定义于单个配置文件：
+应用本身不内置任何抓取样本、第三方图床静态链接或商业接口文档。运行时内容数据源请求的基础地址集中定义于单个配置文件：
 
 - [`app/src/main/java/com/cleangoal/app/core/network/DataSourceConfig.kt`](app/src/main/java/com/cleangoal/app/core/network/DataSourceConfig.kt)
 
-如需替换为自建服务或其他兼容数据源，仅需修改该文件即可，无需改动任何界面或领域模型。
+如需替换为自建服务或其他兼容数据源，仅需修改该文件即可，无需改动任何界面或领域模型。应用自身的版本更新检查独立于内容数据源，固定请求本项目 GitHub Releases API（配置见 `app/src/main/java/com/cleangoal/app/core/update/UpdateChecker.kt` 中的 `DEFAULT_LATEST_URL`）。
 
 ## 技术栈
 
@@ -69,7 +71,7 @@
 
 ## 隐私与安全
 
-仅申请 `INTERNET` 与 `ACCESS_NETWORK_STATE` 两项网络权限，禁用明文 HTTP（`usesCleartextTraffic="false"`），零统计/广告 SDK，零登录，所有本地数据仅存储于设备本地。完整说明见 [PRIVACY.md](PRIVACY.md)。
+仅申请 `INTERNET`、`ACCESS_NETWORK_STATE` 以及用于用户主动安装更新的 `REQUEST_INSTALL_PACKAGES` 三项必要权限，禁用明文 HTTP（`usesCleartextTraffic="false"`），零统计/广告 SDK，零登录。收藏、历史与设置存储在设备本地应用空间；下载的更新安装包目录已通过备份规则排除系统云备份与设备迁移。完整说明（含系统云备份行为与应用内更新请求的 GitHub 网络访问披露）见 [PRIVACY.md](PRIVACY.md)。
 
 ## 免责声明与版权 / DMCA 处理
 

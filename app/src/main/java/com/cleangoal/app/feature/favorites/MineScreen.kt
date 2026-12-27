@@ -135,7 +135,7 @@ fun MineScreen(
                 MineActionRow(
                     icon = Icons.Rounded.History,
                     title = "浏览历史",
-                    subtitle = "最近阅读记录，仅保存在本机",
+                    subtitle = "最近阅读记录，保存在本地",
                     badgeText = null,
                     onClick = onOpenHistory,
                 )

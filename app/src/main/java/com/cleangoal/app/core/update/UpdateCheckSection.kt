@@ -27,11 +27,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -43,135 +41,33 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.cleangoal.app.BuildConfig
-import com.cleangoal.app.core.network.NetworkFactory
-import java.io.File
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.launch
-
-private sealed interface UpdateDialogUiState {
-    data object UpToDate : UpdateDialogUiState
-
-    data class NewVersion(
-        val release: ReleaseInfo,
-        val currentVersionLabel: String,
-    ) : UpdateDialogUiState
-
-    data class Downloading(
-        val release: ReleaseInfo,
-        val progress: ApkDownloadProgress,
-    ) : UpdateDialogUiState
-
-    data class Downloaded(
-        val release: ReleaseInfo,
-        val apk: DownloadedApk,
-    ) : UpdateDialogUiState
-
-    data class DownloadFailure(
-        val release: ReleaseInfo,
-        val message: String,
-    ) : UpdateDialogUiState
-
-    data object Failure : UpdateDialogUiState
-}
+import com.cleangoal.app.CleanGoalApp
 
 /**
- * Self-contained "检查更新" row shared by Mine and About pages.
+ * Self-contained "检查更新" row (single entry in About page).
  *
- * Checks release metadata and presents an AlertDialog with the outcome. When the release carries
- * an APK asset, the user can download it in-app (with progress and SHA-256 verification against
- * SHA256SUMS when published) and launch the system installer via FileProvider. External browser
- * opening of the release page remains available as a fallback.
+ * State lives in [UpdateSessionManager] (owned by `CleanGoalApp`), so rotating the screen or
+ * navigating away does not cancel an in-flight download or lose a ready-to-install result.
+ * Supports in-app APK download with SHA-256 verification + system installer, and browser fallback.
  */
 @Composable
 fun UpdateCheckRow(
     modifier: Modifier = Modifier,
-    updateChecker: UpdateChecker = remember { UpdateChecker() },
+    sessionManager: UpdateSessionManager? = null,
     currentVersion: String = BuildConfig.VERSION_NAME,
     icon: ImageVector = Icons.Rounded.Refresh,
 ) {
     val colorScheme = MaterialTheme.colorScheme
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    val downloader = remember(context) {
-        ApkDownloader(
-            client = NetworkFactory.createOkHttpClient(),
-            destDir = File(context.filesDir, "updates"),
-        )
-    }
+    val manager = sessionManager
+        ?: (context.applicationContext as CleanGoalApp).updateSessionManager
+    val session by manager.uiState.collectAsStateWithLifecycle()
 
-    var isChecking by remember { mutableStateOf(false) }
-    var dialogState by remember { mutableStateOf<UpdateDialogUiState?>(null) }
-    var downloadJob by remember { mutableStateOf<Job?>(null) }
-    var waitingForInstallPermission by remember { mutableStateOf(false) }
-    var permissionHint by remember { mutableStateOf(false) }
-    var installLaunchError by remember { mutableStateOf<String?>(null) }
-
-    DisposableEffect(Unit) {
-        onDispose { downloadJob?.cancel() }
-    }
-
-    val startCheck: () -> Unit = {
-        if (!isChecking) {
-            isChecking = true
-            scope.launch {
-                try {
-                    dialogState = updateChecker.check(currentVersion).fold(
-                        onSuccess = { outcome ->
-                            when (outcome) {
-                                is UpdateCheckResult.UpToDate -> UpdateDialogUiState.UpToDate
-                                is UpdateCheckResult.UpdateAvailable -> UpdateDialogUiState.NewVersion(
-                                    release = outcome.release,
-                                    currentVersionLabel = currentVersion,
-                                )
-                            }
-                        },
-                        onFailure = { UpdateDialogUiState.Failure },
-                    )
-                } catch (ce: CancellationException) {
-                    throw ce
-                } catch (_: Throwable) {
-                    dialogState = UpdateDialogUiState.Failure
-                } finally {
-                    isChecking = false
-                }
-            }
-        }
-    }
-
-    val startDownload: (ReleaseInfo) -> Unit = { release ->
-        val apkUrl = release.apkDownloadUrl
-        if (!apkUrl.isNullOrBlank()) {
-            downloadJob?.cancel()
-            waitingForInstallPermission = false
-            permissionHint = false
-            installLaunchError = null
-            dialogState = UpdateDialogUiState.Downloading(
-                release = release,
-                progress = ApkDownloadProgress(0L, release.apkSizeBytes),
-            )
-            downloadJob = scope.launch {
-                val result = downloader.downloadApk(
-                    apkUrl = apkUrl,
-                    expectedFileName = release.apkFileName,
-                    sha256SumsUrl = release.sha256SumsUrl,
-                    onProgress = { progress ->
-                        dialogState = UpdateDialogUiState.Downloading(release, progress)
-                    },
-                )
-                dialogState = result.fold(
-                    onSuccess = { apk -> UpdateDialogUiState.Downloaded(release, apk) },
-                    onFailure = { error ->
-                        UpdateDialogUiState.DownloadFailure(
-                            release = release,
-                            message = error.message?.takeIf { it.isNotBlank() } ?: "安装包下载失败，请稍后重试",
-                        )
-                    },
-                )
-            }
-        }
-    }
+    var waitingForInstallPermission by rememberSaveable { mutableStateOf(false) }
+    var permissionHint by rememberSaveable { mutableStateOf(false) }
+    var installLaunchError by rememberSaveable { mutableStateOf<String?>(null) }
 
     val attemptInstall: (DownloadedApk) -> Unit = { apk ->
         installLaunchError = null
@@ -188,10 +84,25 @@ fun UpdateCheckRow(
         }
     }
 
+    // Auto-continue into the system installer once the user returns from granting unknown-source permission.
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        val downloaded = session.dialog as? UpdateDialogState.Downloaded
+        if (waitingForInstallPermission && downloaded != null && ApkInstaller.canInstallPackages(context)) {
+            waitingForInstallPermission = false
+            permissionHint = false
+            installLaunchError = null
+            ApkInstaller.launchInstaller(context, downloaded.apk.file).onFailure { error ->
+                installLaunchError = error.message ?: "无法打开系统安装器"
+            }
+        }
+    }
+
+    val isChecking = session.isChecking
+
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .clickable(enabled = !isChecking, onClick = startCheck)
+            .clickable(enabled = !isChecking, onClick = { manager.startCheck(currentVersion) })
             .padding(horizontal = 14.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -251,28 +162,28 @@ fun UpdateCheckRow(
         }
     }
 
-    when (val state = dialogState) {
+    when (val state = session.dialog) {
         null -> Unit
 
-        UpdateDialogUiState.UpToDate -> AlertDialog(
-            onDismissRequest = { dialogState = null },
+        UpdateDialogState.UpToDate -> AlertDialog(
+            onDismissRequest = manager::dismissDialog,
             title = { Text(text = "检查更新") },
             text = { Text(text = "当前已是最新版本") },
             confirmButton = {
-                TextButton(onClick = { dialogState = null }) {
+                TextButton(onClick = manager::dismissDialog) {
                     Text(text = "知道了")
                 }
             },
         )
 
-        is UpdateDialogUiState.NewVersion -> {
+        is UpdateDialogState.NewVersion -> {
             val release = state.release
             val label = formatVersionLabel(release.tagName)
             val summary = formatReleaseNotesSummary(release.body)
             val hasApkAsset = !release.apkDownloadUrl.isNullOrBlank()
 
             AlertDialog(
-                onDismissRequest = { dialogState = null },
+                onDismissRequest = manager::dismissDialog,
                 title = { Text(text = "发现新版本") },
                 text = {
                     Column {
@@ -302,13 +213,13 @@ fun UpdateCheckRow(
                 },
                 confirmButton = {
                     if (hasApkAsset) {
-                        TextButton(onClick = { startDownload(release) }) {
+                        TextButton(onClick = { manager.startDownload(release) }) {
                             Text(text = "立即下载安装")
                         }
                     } else {
                         TextButton(
                             onClick = {
-                                dialogState = null
+                                manager.dismissDialog()
                                 openReleaseInBrowser(context, release.htmlUrl)
                             },
                         ) {
@@ -319,13 +230,11 @@ fun UpdateCheckRow(
                 dismissButton = {
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         if (hasApkAsset) {
-                            TextButton(
-                                onClick = { openReleaseInBrowser(context, release.htmlUrl) },
-                            ) {
+                            TextButton(onClick = { openReleaseInBrowser(context, release.htmlUrl) }) {
                                 Text(text = "浏览器下载")
                             }
                         }
-                        TextButton(onClick = { dialogState = null }) {
+                        TextButton(onClick = manager::dismissDialog) {
                             Text(text = "暂不")
                         }
                     }
@@ -333,8 +242,8 @@ fun UpdateCheckRow(
             )
         }
 
-        is UpdateDialogUiState.Downloading -> AlertDialog(
-            onDismissRequest = { /* Use explicit cancel button so state stays consistent. */ },
+        is UpdateDialogState.Downloading -> AlertDialog(
+            onDismissRequest = { /* Downloads close only via explicit cancel. */ },
             title = { Text(text = "正在下载安装包") },
             text = {
                 Column {
@@ -362,43 +271,23 @@ fun UpdateCheckRow(
                     }
                     Spacer(modifier = Modifier.height(10.dp))
                     Text(
-                        text = "下载完成后自动核对 SHA-256 完整性。",
+                        text = "下载完成后自动核对 SHA-256 完整性，离开或旋转屏幕不会中断下载。",
                         style = MaterialTheme.typography.bodySmall,
                         color = colorScheme.onSurfaceVariant,
                     )
                 }
             },
             confirmButton = {
-                TextButton(
-                    onClick = {
-                        downloadJob?.cancel()
-                        downloadJob = null
-                        dialogState = UpdateDialogUiState.NewVersion(
-                            release = state.release,
-                            currentVersionLabel = currentVersion,
-                        )
-                    },
-                ) {
+                TextButton(onClick = manager::cancelDownload) {
                     Text(text = "取消下载")
                 }
             },
         )
 
-        is UpdateDialogUiState.Downloaded -> {
+        is UpdateDialogState.Downloaded -> {
             val apk = state.apk
-            LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
-                if (waitingForInstallPermission && ApkInstaller.canInstallPackages(context)) {
-                    waitingForInstallPermission = false
-                    permissionHint = false
-                    installLaunchError = null
-                    ApkInstaller.launchInstaller(context, apk.file).onFailure { error ->
-                        installLaunchError = error.message ?: "无法打开系统安装器"
-                    }
-                }
-            }
-
             AlertDialog(
-                onDismissRequest = { dialogState = null },
+                onDismissRequest = manager::dismissDialog,
                 title = { Text(text = "安装包已下载完成") },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -439,15 +328,15 @@ fun UpdateCheckRow(
                     }
                 },
                 dismissButton = {
-                    TextButton(onClick = { dialogState = null }) {
+                    TextButton(onClick = manager::dismissDialog) {
                         Text(text = "稍后安装")
                     }
                 },
             )
         }
 
-        is UpdateDialogUiState.DownloadFailure -> AlertDialog(
-            onDismissRequest = { dialogState = null },
+        is UpdateDialogState.DownloadFailure -> AlertDialog(
+            onDismissRequest = manager::dismissDialog,
             title = { Text(text = "下载失败") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -464,30 +353,28 @@ fun UpdateCheckRow(
                 }
             },
             confirmButton = {
-                TextButton(onClick = { startDownload(state.release) }) {
+                TextButton(onClick = manager::retryDownload) {
                     Text(text = "重试下载")
                 }
             },
             dismissButton = {
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    TextButton(
-                        onClick = { openReleaseInBrowser(context, state.release.htmlUrl) },
-                    ) {
+                    TextButton(onClick = { openReleaseInBrowser(context, state.release.htmlUrl) }) {
                         Text(text = "浏览器下载")
                     }
-                    TextButton(onClick = { dialogState = null }) {
+                    TextButton(onClick = manager::dismissDialog) {
                         Text(text = "关闭")
                     }
                 }
             },
         )
 
-        UpdateDialogUiState.Failure -> AlertDialog(
-            onDismissRequest = { dialogState = null },
+        UpdateDialogState.CheckFailure -> AlertDialog(
+            onDismissRequest = manager::dismissDialog,
             title = { Text(text = "检查更新") },
             text = { Text(text = "检查更新失败，请稍后重试") },
             confirmButton = {
-                TextButton(onClick = { dialogState = null }) {
+                TextButton(onClick = manager::dismissDialog) {
                     Text(text = "知道了")
                 }
             },

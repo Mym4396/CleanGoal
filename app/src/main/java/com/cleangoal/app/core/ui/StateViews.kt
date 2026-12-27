@@ -89,12 +89,12 @@ fun ErrorRetryView(
 
 @Composable
 fun EmptyStateView(
+    modifier: Modifier = Modifier,
     title: String = stringResource(R.string.cleangoal_empty_state),
     subtitle: String? = null,
     icon: ImageVector = Icons.Outlined.Inbox,
     actionLabel: String? = null,
     onAction: (() -> Unit)? = null,
-    modifier: Modifier = Modifier,
 ) {
     Column(
         modifier = modifier

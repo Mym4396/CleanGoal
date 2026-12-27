@@ -104,6 +104,36 @@ fun formatDownloadStatus(progress: ApkDownloadProgress): String {
     }
 }
 
+private val UPDATE_APK_NAME_REGEX = Regex("""^CleanGoal-([A-Za-z0-9._-]+)\.apk$""")
+
+/**
+ * Removes interrupted `.part` files and installer APKs whose version is <= [installedVersion]
+ * (already installed or obsolete). Installers for a *newer* not-yet-installed release are kept
+ * so restarting the app does not discard a ready-to-install update.
+ *
+ * @return number of files deleted
+ */
+fun cleanupStaleUpdateFiles(destDir: File, installedVersion: String): Int {
+    if (!destDir.isDirectory) return 0
+    val files = destDir.listFiles() ?: return 0
+    var removed = 0
+    for (file in files) {
+        if (!file.isFile) continue
+        val name = file.name
+        if (name.endsWith(".part", ignoreCase = true)) {
+            if (runCatching { file.delete() }.getOrDefault(false)) removed++
+            continue
+        }
+        val match = UPDATE_APK_NAME_REGEX.matchEntire(name) ?: continue
+        val tagToken = match.groupValues[1]
+        val cmp = runCatching { compareVersions(installedVersion, tagToken) }.getOrDefault(-1)
+        if (cmp >= 0 && runCatching { file.delete() }.getOrDefault(false)) {
+            removed++
+        }
+    }
+    return removed
+}
+
 internal fun sha256HexString(digestBytes: ByteArray): String {
     val alphabet = "0123456789abcdef"
     val out = StringBuilder(digestBytes.size * 2)
@@ -136,8 +166,11 @@ class ApkDownloader(
         val partFile = File(destDir, ".download-${System.currentTimeMillis()}.part")
         try {
             val lowerUrl = apkUrl.trim().lowercase(Locale.US)
-            if (!lowerUrl.startsWith("https://") && !lowerUrl.startsWith("http://")) {
-                throw ApkDownloadException("不支持的下载地址协议")
+            val isLoopbackHttp = lowerUrl.startsWith("http://127.0.0.1:") ||
+                lowerUrl.startsWith("http://127.0.0.1/") ||
+                lowerUrl.startsWith("http://localhost:")
+            if (!lowerUrl.startsWith("https://") && !isLoopbackHttp) {
+                throw ApkDownloadException("下载地址必须使用 HTTPS 安全连接")
             }
 
             val localName = safeApkFileName(

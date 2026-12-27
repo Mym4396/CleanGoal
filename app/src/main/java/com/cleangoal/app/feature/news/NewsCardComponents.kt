@@ -74,8 +74,8 @@ private val BadgeShape = RoundedCornerShape(6.dp)
 fun FeaturedBannerCarousel(
     banners: List<NewsArticle>,
     onArticleClick: (NewsArticle) -> Unit,
-    onArticleLongClick: ((NewsArticle) -> Unit)? = null,
     modifier: Modifier = Modifier,
+    onArticleLongClick: ((NewsArticle) -> Unit)? = null,
 ) {
     if (banners.isEmpty()) return
 

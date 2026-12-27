@@ -64,6 +64,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -82,6 +83,8 @@ import com.cleangoal.app.core.ui.LocalCurrentDestination
 import com.cleangoal.app.core.ui.LocalFloatingNavBarBottomPadding
 import com.cleangoal.app.core.ui.MatchRowShimmerPlaceholder
 import com.cleangoal.app.core.ui.PureCapsuleTabStrip
+import com.cleangoal.app.core.ui.TopBarCollapseMath
+import com.cleangoal.app.core.ui.collapsibleTopBarContainerHeight
 import com.cleangoal.app.core.ui.CleanGoalMotion
 import com.cleangoal.app.core.ui.PureFloatingIconButton
 import com.cleangoal.app.core.ui.UiState
@@ -103,6 +106,9 @@ private sealed interface MatchTimelineItem {
     ) : MatchTimelineItem
     data class BottomLoader(override val key: String) : MatchTimelineItem
 }
+
+private val MatchesTitleBarHeight = 64.dp
+private val MatchesCapsuleStripHeight = 42.dp // 34.dp pill + 4.dp * 2 vertical padding
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -151,6 +157,27 @@ fun MatchesScreen(
     val tabIds = remember(uiState.tabs) { uiState.tabs.map { it.id } }
     val capsuleItems = remember(uiState.tabs) {
         uiState.tabs.map { tab -> CapsuleTabItem(id = tab.id, label = tab.label) }
+    }
+    val density = LocalDensity.current
+    val collapsibleHeightPx = TopBarCollapseMath.collapsibleHeaderHeightPx(
+        brandRowHeightPx = with(density) { MatchesTitleBarHeight.roundToPx().toFloat() },
+        capsuleStripHeightPx = with(density) { MatchesCapsuleStripHeight.roundToPx().toFloat() },
+        showCapsuleStrip = capsuleItems.isNotEmpty(),
+    )
+
+    // Outer Column already reserves statusBarsPadding(); collapse the whole title+capsule block to 0 below it.
+    SideEffect {
+        val limit = TopBarCollapseMath.heightOffsetLimitPx(collapsibleHeightPx)
+        if (topBarScrollBehavior.state.heightOffsetLimit != limit) {
+            topBarScrollBehavior.state.heightOffsetLimit = limit
+        }
+        val clamped = TopBarCollapseMath.clampHeightOffset(
+            heightOffsetPx = topBarScrollBehavior.state.heightOffset,
+            heightOffsetLimitPx = limit,
+        )
+        if (topBarScrollBehavior.state.heightOffset != clamped) {
+            topBarScrollBehavior.state.heightOffset = clamped
+        }
     }
     val pagerState = rememberPagerState(
         initialPage = 0,
@@ -218,106 +245,118 @@ fun MatchesScreen(
                 )
                 .statusBarsPadding(),
         ) {
-            TopAppBar(
-                title = {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Text(
-                            text = "比赛",
-                            style = MaterialTheme.typography.headlineSmall,
-                            fontWeight = FontWeight.Bold,
-                        )
-                        if (uiState.hasLiveMatches && uiState.liveAutoRefreshSeconds > 0) {
-                            Surface(
-                                shape = RoundedCornerShape(999.dp),
-                                color = pureColors.liveRed.copy(alpha = 0.12f),
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(6.dp)
-                                            .clip(CircleShape)
-                                            .background(pureColors.liveRed),
-                                    )
-                                    Text(
-                                        text = "${uiState.liveAutoRefreshSeconds}s 实时",
-                                        style = MaterialTheme.typography.labelSmall.tabular(),
-                                        color = pureColors.liveRed,
-                                        fontWeight = FontWeight.SemiBold,
-                                    )
-                                }
-                            }
-                        }
-                    }
-                },
-                actions = {
-                    PureFloatingIconButton(
-                        onClick = { viewModel.refresh() },
-                        contentDescription = "刷新比赛",
-                        icon = Icons.Rounded.Refresh,
-                        enabled = !uiState.isRefreshing,
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    PureFloatingIconButton(
-                        onClick = viewModel::toggleSpoilerFree,
-                        contentDescription = if (uiState.showMatchScores) "开启防剧透隐藏比分" else "显示比分",
-                        icon = if (uiState.showMatchScores) {
-                            Icons.Outlined.Visibility
-                        } else {
-                            Icons.Outlined.VisibilityOff
-                        },
-                        tint = if (uiState.showMatchScores) {
-                            colorScheme.onSurfaceVariant
-                        } else {
-                            colorScheme.primary
-                        },
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    PureFloatingIconButton(
-                        onClick = onSearchClick,
-                        contentDescription = "搜索比赛与球队",
-                        icon = Icons.Rounded.Search,
-                    )
-                    Spacer(modifier = Modifier.width(12.dp))
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = colorScheme.background,
+            // Title bar and league capsule strip collapse together inside one container.
+            Surface(
+                modifier = Modifier.collapsibleTopBarContainerHeight(
+                    heightOffsetPx = if (autoHideTopBarEnabled) topBarScrollBehavior.state.heightOffset else 0f,
+                    minVisibleHeightPx = 0,
                 ),
-                scrollBehavior = if (autoHideTopBarEnabled) topBarScrollBehavior else null,
-            )
-
-            // Unified capsule league selector strip (zero betting / lottery / games)
-            if (capsuleItems.isNotEmpty()) {
-                PureCapsuleTabStrip(
-                    items = capsuleItems,
-                    selectedIndex = selectedTabIndex,
-                    onSelect = { idx ->
-                        val targetId = tabIds.getOrNull(idx) ?: return@PureCapsuleTabStrip
-                        if (idx == selectedTabIndex) {
-                            val currentState = listStates[targetId]
-                            coroutineScope.launch {
-                                if (currentState != null &&
-                                    activeGroups.isNotEmpty() &&
-                                    abs(currentState.firstVisibleItemIndex - activeTodayIndex) > 1
-                                ) {
-                                    currentState.animateScrollToItem(activeTodayIndex)
-                                } else {
-                                    viewModel.refresh()
+                color = colorScheme.background,
+                tonalElevation = 0.dp,
+            ) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    TopAppBar(
+                        title = {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Text(
+                                    text = "比赛",
+                                    style = MaterialTheme.typography.headlineSmall,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                                if (uiState.hasLiveMatches && uiState.liveAutoRefreshSeconds > 0) {
+                                    Surface(
+                                        shape = RoundedCornerShape(999.dp),
+                                        color = pureColors.liveRed.copy(alpha = 0.12f),
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                        ) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(6.dp)
+                                                    .clip(CircleShape)
+                                                    .background(pureColors.liveRed),
+                                            )
+                                            Text(
+                                                text = "${uiState.liveAutoRefreshSeconds}s 实时",
+                                                style = MaterialTheme.typography.labelSmall.tabular(),
+                                                color = pureColors.liveRed,
+                                                fontWeight = FontWeight.SemiBold,
+                                            )
+                                        }
+                                    }
                                 }
                             }
-                        } else {
-                            viewModel.ensureTabLoaded(targetId)
-                            coroutineScope.launch { pagerState.animateScrollToPage(idx) }
-                        }
-                    },
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
-                )
+                        },
+                        actions = {
+                            PureFloatingIconButton(
+                                onClick = { viewModel.refresh() },
+                                contentDescription = "刷新比赛",
+                                icon = Icons.Rounded.Refresh,
+                                enabled = !uiState.isRefreshing,
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            PureFloatingIconButton(
+                                onClick = viewModel::toggleSpoilerFree,
+                                contentDescription = if (uiState.showMatchScores) "开启防剧透隐藏比分" else "显示比分",
+                                icon = if (uiState.showMatchScores) {
+                                    Icons.Outlined.Visibility
+                                } else {
+                                    Icons.Outlined.VisibilityOff
+                                },
+                                tint = if (uiState.showMatchScores) {
+                                    colorScheme.onSurfaceVariant
+                                } else {
+                                    colorScheme.primary
+                                },
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            PureFloatingIconButton(
+                                onClick = onSearchClick,
+                                contentDescription = "搜索比赛与球队",
+                                icon = Icons.Rounded.Search,
+                            )
+                            Spacer(modifier = Modifier.width(12.dp))
+                        },
+                        colors = TopAppBarDefaults.topAppBarColors(
+                            containerColor = colorScheme.background,
+                        ),
+                        scrollBehavior = null,
+                    )
+
+                    // Unified capsule league selector strip (zero betting / lottery / games)
+                    if (capsuleItems.isNotEmpty()) {
+                        PureCapsuleTabStrip(
+                            items = capsuleItems,
+                            selectedIndex = selectedTabIndex,
+                            onSelect = { idx ->
+                                val targetId = tabIds.getOrNull(idx) ?: return@PureCapsuleTabStrip
+                                if (idx == selectedTabIndex) {
+                                    val currentState = listStates[targetId]
+                                    coroutineScope.launch {
+                                        if (currentState != null &&
+                                            activeGroups.isNotEmpty() &&
+                                            abs(currentState.firstVisibleItemIndex - activeTodayIndex) > 1
+                                        ) {
+                                            currentState.animateScrollToItem(activeTodayIndex)
+                                        } else {
+                                            viewModel.refresh()
+                                        }
+                                    }
+                                } else {
+                                    viewModel.ensureTabLoaded(targetId)
+                                    coroutineScope.launch { pagerState.animateScrollToPage(idx) }
+                                }
+                            },
+                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
+                        )
+                    }
+                }
             }
 
             // Spoiler-free subtle banner when enabled

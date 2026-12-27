@@ -67,13 +67,13 @@ enum class MatchCardGroupPosition {
 @Composable
 fun MatchCard(
     match: MatchSummary,
+    modifier: Modifier = Modifier,
     showScores: Boolean = true,
     onRevealScore: (() -> Unit)? = null,
     highlightTeamId: String? = null,
     showDatePrefix: Boolean = false,
     positionInGroup: MatchCardGroupPosition = MatchCardGroupPosition.STANDALONE,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier,
 ) {
     val colorScheme = MaterialTheme.colorScheme
     val pureColors = LocalCleanGoalColors.current
