@@ -1,0 +1,283 @@
+{
+  "content": {
+    "rounds": [
+      {
+        "name": "联赛",
+        "content": {
+          "header": [
+            "排名",
+            "球队",
+            "赛",
+            "胜",
+            "平",
+            "负",
+            "进/失",
+            "积分"
+          ],
+          "desc": [
+            {
+              "color": "#1E88E5",
+              "from": "0",
+              "to": "3",
+              "text": "欧冠区"
+            },
+            {
+              "color": "#FB8C00",
+              "from": "4",
+              "to": "4",
+              "text": "欧联区"
+            },
+            {
+              "color": "#D32F2F",
+              "from": "17",
+              "to": "19",
+              "text": "降级区"
+            }
+          ],
+          "data": [
+            {
+              "rank": "1",
+              "team_id": "50000513",
+              "team_name": "星海竞技",
+              "matches_total": "16",
+              "matches_won": "11",
+              "matches_draw": "4",
+              "matches_lost": "1",
+              "goals_pro": "28",
+              "goals_against": "14",
+              "points": "37"
+            },
+            {
+              "rank": "2",
+              "team_id": "50000518",
+              "team_name": "北城联",
+              "matches_total": "16",
+              "matches_won": "10",
+              "matches_draw": "4",
+              "matches_lost": "2",
+              "goals_pro": "26",
+              "goals_against": "15",
+              "points": "34"
+            },
+            {
+              "rank": "3",
+              "team_id": "50000534",
+              "team_name": "蓝湾FC",
+              "matches_total": "16",
+              "matches_won": "9",
+              "matches_draw": "5",
+              "matches_lost": "2",
+              "goals_pro": "24",
+              "goals_against": "14",
+              "points": "32"
+            },
+            {
+              "rank": "4",
+              "team_id": "50000514",
+              "team_name": "东港竞技",
+              "matches_total": "16",
+              "matches_won": "9",
+              "matches_draw": "3",
+              "matches_lost": "4",
+              "goals_pro": "22",
+              "goals_against": "16",
+              "points": "30"
+            },
+            {
+              "rank": "5",
+              "team_id": "50000515",
+              "team_name": "西岸联队",
+              "matches_total": "16",
+              "matches_won": "8",
+              "matches_draw": "4",
+              "matches_lost": "4",
+              "goals_pro": "21",
+              "goals_against": "17",
+              "points": "28"
+            },
+            {
+              "rank": "6",
+              "team_id": "50000516",
+              "team_name": "南山城",
+              "matches_total": "16",
+              "matches_won": "8",
+              "matches_draw": "3",
+              "matches_lost": "5",
+              "goals_pro": "20",
+              "goals_against": "18",
+              "points": "27"
+            },
+            {
+              "rank": "7",
+              "team_id": "50000517",
+              "team_name": "海港青年",
+              "matches_total": "16",
+              "matches_won": "7",
+              "matches_draw": "4",
+              "matches_lost": "5",
+              "goals_pro": "19",
+              "goals_against": "18",
+              "points": "25"
+            },
+            {
+              "rank": "8",
+              "team_id": "50000519",
+              "team_name": "河谷FC",
+              "matches_total": "16",
+              "matches_won": "7",
+              "matches_draw": "3",
+              "matches_lost": "6",
+              "goals_pro": "18",
+              "goals_against": "17",
+              "points": "24"
+            },
+            {
+              "rank": "9",
+              "team_id": "50000520",
+              "team_name": "云顶队",
+              "matches_total": "16",
+              "matches_won": "6",
+              "matches_draw": "5",
+              "matches_lost": "5",
+              "goals_pro": "17",
+              "goals_against": "17",
+              "points": "23"
+            },
+            {
+              "rank": "10",
+              "team_id": "50000521",
+              "team_name": "石桥联",
+              "matches_total": "16",
+              "matches_won": "6",
+              "matches_draw": "4",
+              "matches_lost": "6",
+              "goals_pro": "16",
+              "goals_against": "18",
+              "points": "22"
+            },
+            {
+              "rank": "11",
+              "team_id": "50000522",
+              "team_name": "风车竞技",
+              "matches_total": "16",
+              "matches_won": "5",
+              "matches_draw": "6",
+              "matches_lost": "5",
+              "goals_pro": "16",
+              "goals_against": "19",
+              "points": "21"
+            },
+            {
+              "rank": "12",
+              "team_id": "50000523",
+              "team_name": "晨光FC",
+              "matches_total": "16",
+              "matches_won": "5",
+              "matches_draw": "5",
+              "matches_lost": "6",
+              "goals_pro": "15",
+              "goals_against": "19",
+              "points": "20"
+            },
+            {
+              "rank": "13",
+              "team_id": "50000524",
+              "team_name": "湖畔城",
+              "matches_total": "16",
+              "matches_won": "5",
+              "matches_draw": "4",
+              "matches_lost": "7",
+              "goals_pro": "14",
+              "goals_against": "20",
+              "points": "19"
+            },
+            {
+              "rank": "14",
+              "team_id": "50000525",
+              "team_name": "松林联",
+              "matches_total": "16",
+              "matches_won": "4",
+              "matches_draw": "6",
+              "matches_lost": "6",
+              "goals_pro": "14",
+              "goals_against": "21",
+              "points": "18"
+            },
+            {
+              "rank": "15",
+              "team_id": "50000526",
+              "team_name": "长堤FC",
+              "matches_total": "16",
+              "matches_won": "4",
+              "matches_draw": "5",
+              "matches_lost": "7",
+              "goals_pro": "13",
+              "goals_against": "22",
+              "points": "17"
+            },
+            {
+              "rank": "16",
+              "team_id": "50000527",
+              "team_name": "银川体育",
+              "matches_total": "16",
+              "matches_won": "4",
+              "matches_draw": "4",
+              "matches_lost": "8",
+              "goals_pro": "12",
+              "goals_against": "23",
+              "points": "16"
+            },
+            {
+              "rank": "17",
+              "team_id": "50000528",
+              "team_name": "灯塔联",
+              "matches_total": "16",
+              "matches_won": "3",
+              "matches_draw": "5",
+              "matches_lost": "8",
+              "goals_pro": "11",
+              "goals_against": "24",
+              "points": "14"
+            },
+            {
+              "rank": "18",
+              "team_id": "50000529",
+              "team_name": "白桦FC",
+              "matches_total": "16",
+              "matches_won": "3",
+              "matches_draw": "4",
+              "matches_lost": "9",
+              "goals_pro": "10",
+              "goals_against": "25",
+              "points": "13"
+            },
+            {
+              "rank": "19",
+              "team_id": "50000530",
+              "team_name": "灰岩城",
+              "matches_total": "16",
+              "matches_won": "2",
+              "matches_draw": "5",
+              "matches_lost": "9",
+              "goals_pro": "9",
+              "goals_against": "26",
+              "points": "11"
+            },
+            {
+              "rank": "20",
+              "team_id": "50000531",
+              "team_name": "苔原竞技",
+              "matches_total": "16",
+              "matches_won": "2",
+              "matches_draw": "3",
+              "matches_lost": "11",
+              "goals_pro": "8",
+              "goals_against": "29",
+              "points": "9"
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

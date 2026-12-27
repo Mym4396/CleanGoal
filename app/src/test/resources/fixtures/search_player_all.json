@@ -1,0 +1,14 @@
+{
+  "teams": [],
+  "players": [
+    {
+      "person_id": "50000116",
+      "_raw_id": "116",
+      "person_name": "<font color=#16ac3a>陈默</font>",
+      "person_img": "https://example.invalid/player/116.png",
+      "team": "星海竞技",
+      "position": "前锋"
+    }
+  ],
+  "matches": []
+}

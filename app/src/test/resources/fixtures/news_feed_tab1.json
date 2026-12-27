@@ -1,0 +1,90 @@
+{
+  "id": 1,
+  "label": "头条",
+  "next": "https://example.invalid/v3/archive/app/tabs/getlists?id=1&page=2",
+  "feed_components": [
+    {"type": "ad_banner", "scheme": "app://ad/url?url=https%3A%2F%2Fcc.example.invalid%2Fpromo"},
+    {"type": "game_card", "scheme": "https://fun.example.invalid/game"}
+  ],
+  "recommend": [
+    {
+      "id": 10001,
+      "title": "北城联3-1逆转蓝湾FC，林远梅开二度",
+      "thumb": "https://example.invalid/img/banner1.jpg",
+      "comments_total": 84,
+      "show_time": 1798292818,
+      "created_at": "2026-12-26 21:46:58",
+      "category": "足球",
+      "author": {"name": "绿茵观察"}
+    },
+    {
+      "id": 10002,
+      "title": "星海竞技青训营新星完成一线队首秀",
+      "thumb": "https://example.invalid/img/banner2.jpg",
+      "comments_total": 26,
+      "show_time": 1798291000,
+      "created_at": "2026-12-26 21:16:40",
+      "category": "足球",
+      "author": {"name": "青年足报"}
+    }
+  ],
+  "articles": [
+    {
+      "id": 10001,
+      "title": "北城联3-1逆转蓝湾FC，林远梅开二度",
+      "description": "林远下半场连入两球助北城联全取三分。",
+      "thumb": "https://example.invalid/img/a1.jpg",
+      "comments_total": 84,
+      "top": true,
+      "show_time": 1798292818,
+      "sort_timestamp": 1893456000,
+      "created_at": "2026-12-26 21:46:58",
+      "published_at": "2029-12-31 00:00:00",
+      "category": "足球",
+      "author_name": "绿茵观察"
+    },
+    {
+      "id": 10003,
+      "title": "周六014 虚拟联赛前瞻推荐",
+      "comments_total": 2,
+      "show_time": 1798290000,
+      "category": "足球",
+      "author_name": "走势分析官"
+    },
+    {
+      "id": 10004,
+      "title": "今日赛事焦点盘口解析",
+      "comments_total": 1,
+      "show_time": 1798289500,
+      "category": "足球",
+      "author_name": "#测试球探"
+    },
+    {
+      "id": 10005,
+      "title": "赛前核心伤停参考",
+      "comments_total": 0,
+      "show_time": 1798289000,
+      "category": "足球",
+      "author_name": "#赛前研析室",
+      "tab_ids": [58]
+    },
+    {
+      "id": 10006,
+      "title": "东港竞技宣布完成冬窗首笔签约",
+      "comments_total": 31,
+      "show_time": 1798288000,
+      "created_at": "2026-12-26 20:26:40",
+      "category": "足球",
+      "author_name": "赛事速递"
+    },
+    {
+      "id": 10007,
+      "title": "西岸联队主帅谈下半程战术调整",
+      "comments_total": 19,
+      "show_time": 1798287000,
+      "created_at": "2026-12-26 20:10:00",
+      "category": "足球",
+      "author_name": "战术笔记"
+    }
+  ]
+}

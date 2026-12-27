@@ -1,0 +1,14 @@
+{
+  "match": {
+    "id": "4618587"
+  },
+  "info": {
+    "status": "Played",
+    "gifCollection": [
+      "https://example.invalid/gif/g1.gif"
+    ],
+    "article": "https://example.invalid/video/match_highlights.mp4",
+    "content": "精彩集锦回顾"
+  },
+  "matchid": 54618587
+}

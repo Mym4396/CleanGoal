@@ -1,0 +1,19 @@
+{
+  "code": 0,
+  "data": {
+    "article_id": 10001,
+    "title": "北城联主场复盘：边路提速成为胜负手",
+    "time": "2026-12-26 21:46",
+    "show_time": 1798292818,
+    "writer": "示例作者A",
+    "is_video": false,
+    "is_pay_show": 0,
+    "body": "<p><strong>主队首发：</strong>林远、周衡、陆明、赵嘉等登场。</p><p><img orig-src=\"https://example.invalid/img/pic1.jpg?watermark/1/test\" data-width=\"750\" data-height=\"300\" /></p><p>下半场球队持续提升前场压迫强度。</p><p><img data-src=\"https://example.invalid/img/pic2.jpg\" data-width=\"750\" data-height=\"420\" /></p><p><img src=\"https://example.invalid/img/pic3.jpg\" data-width=\"750\" data-height=\"420\" /></p><p>第74分钟林远门前推射完成反超。</p><p>赛后数据显示主队控球率达到59%。</p>",
+    "infos": {
+      "channels": [
+        {"tag": "北城联", "href": "app:///team/50000518", "thumb": "https://example.invalid/team/518.png"},
+        {"tag": "蓝湾FC", "href": "app:///team/50000534", "thumb": "https://example.invalid/team/534.png"}
+      ]
+    }
+  }
+}

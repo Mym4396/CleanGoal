@@ -1,0 +1,27 @@
+{
+  "base_info": {
+    "team_id": "50000518",
+    "team_name": "北城联",
+    "team_en_name": "North City United",
+    "team_logo": "https://example.invalid/team/518.png",
+    "country": "虚拟国",
+    "city": "北城",
+    "founded": "1902",
+    "venue_name": "北城体育场",
+    "venue_capacity": "42000"
+  },
+  "trophy_info": [
+    {
+      "competition_name": "超级联赛",
+      "times": 2,
+      "lists": [
+        {
+          "season_name": "2024"
+        },
+        {
+          "season_name": "2025"
+        }
+      ]
+    }
+  ]
+}

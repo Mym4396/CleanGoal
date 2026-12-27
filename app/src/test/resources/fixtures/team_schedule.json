@@ -1,0 +1,6 @@
+{
+  "data": [
+    {"match_id": "54483791", "team_A_id": "50000518", "team_A_name": "北城联", "team_B_id": "50000534", "team_B_name": "蓝湾FC", "start_play": "2026-12-20 15:00:00", "status": "Played", "fs_A": "2", "fs_B": "0", "competition_name": "超级联赛"},
+    {"match_id": "54483792", "team_A_id": "50000513", "team_A_name": "星海竞技", "team_B_id": "50000518", "team_B_name": "北城联", "start_play": "2027-01-02 15:00:00", "status": "Fixture", "competition_name": "超级联赛"}
+  ]
+}

@@ -1,0 +1,51 @@
+CleanGoal (净球)
+Copyright (C) 2026 CleanGoal Contributors
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version.
+
+See LICENSE for the full GPL-3.0 license text.
+
+------------------------------------------------------------------------
+Third-Party Open-Source Software Attributions
+------------------------------------------------------------------------
+
+- Jetpack Compose, AndroidX Core/Activity/Lifecycle/Navigation/Browser,
+  Room, DataStore Preferences, Media3 (ExoPlayer)
+  License: Apache License 2.0
+  Copyright (C) The Android Open Source Project
+
+- Kotlin & Kotlinx Coroutines / Serialization
+  License: Apache License 2.0
+  Copyright (C) JetBrains s.r.o. and Kotlin Programming Language contributors
+
+- Haze (Chris Banes)
+  License: Apache License 2.0
+  https://github.com/chrisbanes/haze
+
+- OkHttp & Retrofit & MockWebServer (Square, Inc.)
+  License: Apache License 2.0
+
+- Coil (coil-compose, coil-gif)
+  License: Apache License 2.0
+
+- Jsoup (Jonathan Hedley)
+  License: MIT License
+
+- JUnit 4
+  License: Eclipse Public License 1.0
+
+- Turbine (Cash App)
+  License: Apache License 2.0
+
+------------------------------------------------------------------------
+Original Visual Assets
+------------------------------------------------------------------------
+
+The adaptive launcher icon artwork variants in
+`app/src/main/res/drawable-nodpi/` and monochrome vector silhouettes in
+`app/src/main/res/drawable/` are original non-trademarked football-themed
+assets created specifically for CleanGoal and do not depict or derive
+from any third-party brand logo or mark.

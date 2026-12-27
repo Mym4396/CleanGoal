@@ -1,0 +1,44 @@
+{
+  "base_info": {
+    "person_id": "50000116",
+    "person_name": "陈默",
+    "person_en_name": "Chen Mo",
+    "person_logo": "https://example.invalid/player/116.png",
+    "nationality": "虚拟国",
+    "date_of_birth": "1999-03-08",
+    "height": "181",
+    "weight": "74",
+    "foot": "右脚",
+    "position": "attacker",
+    "team_info": {
+      "team_id": "50000513",
+      "team_name": "星海竞技",
+      "team_logo": "https://example.invalid/team/513.png",
+      "shirtnumber": "10",
+      "role": "前锋"
+    }
+  },
+  "character_info": {
+    "styles": [
+      "喜欢内切"
+    ],
+    "strength": {
+      "very_strong": [
+        "直接任意球"
+      ],
+      "strong": []
+    },
+    "weakness": {
+      "very_weak": [],
+      "weak": [
+        "防守贡献"
+      ]
+    }
+  },
+  "honor_info": [
+    {
+      "name": "年度最佳球员",
+      "times": "1"
+    }
+  ]
+}

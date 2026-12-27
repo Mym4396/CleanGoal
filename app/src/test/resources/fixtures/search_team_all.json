@@ -1,0 +1,54 @@
+{
+  "teams": [
+    {
+      "team_id": "50000513",
+      "_raw_id": "513",
+      "team_name": "<font color=#16ac3a>星海竞技</font>",
+      "team_en_name": "Xinghai Athletic",
+      "team_img": "https://example.invalid/team/513.png",
+      "country": "虚拟国",
+      "venue_name": "星海球场",
+      "venue_capacity": "52000",
+      "scheme": "cleangoal:///team/50000513"
+    },
+    {
+      "team_id": "50000599",
+      "_raw_id": "599",
+      "team_name": "<font color=#16ac3a>星海</font>女足",
+      "team_en_name": "Xinghai WFC",
+      "team_img": "https://example.invalid/team/599.png",
+      "country": "虚拟国",
+      "venue_name": "南湾球场",
+      "venue_capacity": "8000",
+      "scheme": "cleangoal:///team/50000599"
+    }
+  ],
+  "players": [],
+  "matches": {
+    "title": "赛程",
+    "data": [
+      {
+        "match_id": "54483754",
+        "team_A_id": "50000513",
+        "team_A_name": "星海竞技",
+        "team_B_id": "50000518",
+        "team_B_name": "北城联",
+        "start_play": "2026-12-26 15:00:00",
+        "status": "Fixture",
+        "competition_id": "4",
+        "competition_name": "超级联赛",
+        "cmp_type": "soccer"
+      }
+    ]
+  },
+  "groups": [
+    {
+      "title": "应丢弃社区"
+    }
+  ],
+  "products": [
+    {
+      "title": "应丢弃商品"
+    }
+  ]
+}

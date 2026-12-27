@@ -1,0 +1,22 @@
+{
+  "data": {
+    "next": "https://example.invalid/v3/archive/app/channel/feeds?id=50000518&type=team&page=2",
+    "articles": [
+      {
+        "id": 20001,
+        "title": "北城联备战周末联赛，全队完成合练",
+        "show_time": 1798290000,
+        "category": "足球",
+        "author_name": "俱乐部速递"
+      },
+      {
+        "id": 20002,
+        "title": "限时品牌活动推广",
+        "is_brand": 1,
+        "is_redirect_h5": true,
+        "show_time": 1798289000,
+        "category": "足球"
+      }
+    ]
+  }
+}

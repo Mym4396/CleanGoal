@@ -1,0 +1,37 @@
+{
+  "content": {
+    "rounds": [
+      {
+        "name": "第1轮",
+        "params": {
+          "season_id": "27502",
+          "round_id": "527785",
+          "gameweek": "1"
+        }
+      },
+      {
+        "name": "第2轮",
+        "params": {
+          "season_id": "27502",
+          "round_id": "527785",
+          "gameweek": "2"
+        }
+      }
+    ],
+    "matches": [
+      {
+        "match_id": "54483791",
+        "competition_id": "4",
+        "competition_name": "超级联赛",
+        "team_A_id": "50000518",
+        "team_A_name": "北城联",
+        "team_B_id": "50000534",
+        "team_B_name": "蓝湾FC",
+        "fs_A": "2",
+        "fs_B": "0",
+        "start_play": "2026-12-26 12:30:00",
+        "status": "Played"
+      }
+    ]
+  }
+}

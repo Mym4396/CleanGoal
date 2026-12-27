@@ -1,0 +1,80 @@
+{
+  "show_time_day": "12-26",
+  "show_time_min": "20:30",
+  "match": {
+    "id": "4483791",
+    "competition": {
+      "id": "4",
+      "name": "超级联赛",
+      "short_name": "超级联赛"
+    },
+    "round": {
+      "name": "联赛",
+      "gameweek": "17"
+    },
+    "team_A": {
+      "id": "518",
+      "name": "北城联",
+      "fs": "2",
+      "hts": "1",
+      "rank": {
+        "rank": "5"
+      }
+    },
+    "team_B": {
+      "id": "534",
+      "name": "蓝湾FC",
+      "fs": "0",
+      "hts": "0",
+      "rank": {
+        "rank": "6"
+      }
+    },
+    "start_play": "2026-12-26 12:30:00",
+    "status": "Played"
+  },
+  "info": {
+    "status": "Played",
+    "events": {
+      "16": {
+        "minute": "16",
+        "teamAEvents": [
+          {
+            "person_id": "574562",
+            "person": "林远",
+            "person_href": "https://example.invalid/player/574562",
+            "event_pic": "https://example.invalid/rBUC6GcM116AdCl0AAALvuQV48E236.png"
+          }
+        ],
+        "teamBEvents": []
+      }
+    },
+    "statistics": {
+      "list": [
+        {
+          "type": "控球率",
+          "team_A": {
+            "value": 59,
+            "per": 59
+          },
+          "team_B": {
+            "value": 41,
+            "per": 41
+          }
+        },
+        {
+          "type": "预期进球(xG)",
+          "team_A": {
+            "value": 1.66,
+            "per": 68
+          },
+          "team_B": {
+            "value": 0.78,
+            "per": 32
+          }
+        }
+      ]
+    }
+  },
+  "matchid": 54483791
+}

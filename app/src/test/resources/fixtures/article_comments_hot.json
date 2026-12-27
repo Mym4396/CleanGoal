@@ -1,0 +1,28 @@
+{
+  "errCode": 0,
+  "data": {
+    "comment_list": [
+      {
+        "id": "5001",
+        "user_id": "901",
+        "article_id": "10001",
+        "content": "下半场节奏明显提起来了！",
+        "up": "42",
+        "up_count": 42,
+        "reply_total": "1",
+        "god_comment": 1,
+        "recommend": true,
+        "created_at": "2026-12-26 22:00:00",
+        "show_time": 1798293600
+      }
+    ],
+    "user_list": [
+      {
+        "id": "901",
+        "username": "球迷甲",
+        "avatar": "https://example.invalid/u1.png"
+      }
+    ],
+    "comment_total": 1
+  }
+}

@@ -1,0 +1,74 @@
+{
+  "errCode": 0,
+  "data": {
+    "prev": null,
+    "next": "https://example.invalid/v2/comment/7002?pn=2&platform=web",
+    "comment_total": 12,
+    "comment_info": {
+      "id": "7002",
+      "user_id": "902",
+      "article_id": "10001",
+      "content": "这后卫转身像航母掉头[捂脸][狗头]",
+      "up": "42",
+      "up_count": 42,
+      "reply_total": "12",
+      "created_at": "2026-12-27 12:01:00",
+      "show_time": 1798353660,
+      "iptext": "上海",
+      "god_comment": 1,
+      "recommend": true
+    },
+    "reply_list": [
+      {
+        "id": "7101",
+        "user_id": "901",
+        "article_id": "10001",
+        "content": "兄弟看破不说破<img src=\"https://example.invalid/emoji/reply_sticker.png\" class=\"face\" /><br/><img src=\"https://example.invalid/emoji/reply_sticker2.png\" class=\"face\"/>",
+        "up": 9,
+        "up_count": 9,
+        "reply_total": 1,
+        "created_at": "2026-12-27 12:02:30",
+        "show_time": 1798353750,
+        "iptext": "江苏"
+      },
+      {
+        "id": "7102",
+        "user_id": "903",
+        "article_id": "10001",
+        "content": "确实[神扑]",
+        "up": 2,
+        "up_count": 2,
+        "reply_total": 0,
+        "created_at": "2026-12-27 12:03:30",
+        "show_time": 1798353810,
+        "quote": {
+          "id": "7101",
+          "user_id": "901",
+          "article_id": "10001",
+          "content": "兄弟看破不说破<img src=\"https://example.invalid/emoji/reply_sticker.png\" class=\"face\" />",
+          "up": 9,
+          "up_count": 9,
+          "created_at": "2026-12-27 12:02:30",
+          "show_time": 1798353750
+        }
+      }
+    ],
+    "user_list": [
+      {
+        "id": "901",
+        "username": "球迷甲",
+        "avatar": "https://example.invalid/avatar/u901.png"
+      },
+      {
+        "id": "902",
+        "username": "球迷乙",
+        "avatar": "https://example.invalid/avatar/u902.png"
+      },
+      {
+        "id": "903",
+        "username": "球迷丙",
+        "avatar": "https://example.invalid/avatar/u903.png"
+      }
+    ]
+  }
+}

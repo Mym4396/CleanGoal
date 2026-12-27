@@ -1,0 +1,22 @@
+{
+  "info": {
+    "has_odds": true,
+    "asia_companys": [{"name": "示例盘口公司A", "home": "0.95"}],
+    "euro_companys": [{"name": "竞彩官方", "win": "1.80"}],
+    "battle_history": {
+      "team_A": {"win": 3, "draw": 2, "lose": 0},
+      "list": [
+        {"match_href": "app:///match/54154552", "year": "2026", "date": "05-10", "competition": "超级联赛", "team_A_name": "北城联", "team_B_name": "蓝湾FC", "score": "1-1"}
+      ]
+    },
+    "recent_record": {
+      "team_A": [
+        {"match_href": "app:///match/54154553", "year": "2026", "date": "12-20", "competition": "超级联赛", "team_A_name": "北城联", "team_B_name": "东港竞技", "score": "2-0"}
+      ],
+      "team_B": [
+        {"match_href": "app:///match/54154554", "year": "2026", "date": "12-20", "competition": "超级联赛", "team_A_name": "蓝湾FC", "team_B_name": "西岸联队", "score": "0-1"}
+      ]
+    },
+    "sideline": {"team_A": [], "team_B": []}
+  }
+}

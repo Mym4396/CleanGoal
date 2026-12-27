@@ -1,0 +1,583 @@
+package com.cleangoal.app.feature.news
+
+import android.content.Context
+import android.content.Intent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.BookmarkAdd
+import androidx.compose.material.icons.outlined.Newspaper
+import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material.icons.outlined.VisibilityOff
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.SportsSoccer
+import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.cleangoal.app.core.preferences.FeedCardStyle
+import com.cleangoal.app.core.theme.LocalFeedCardStyle
+import com.cleangoal.app.core.theme.LocalListDensity
+import com.cleangoal.app.core.ui.CapsuleTabItem
+import com.cleangoal.app.core.ui.EmptyStateView
+import com.cleangoal.app.core.ui.ErrorRetryView
+import com.cleangoal.app.core.ui.LocalFloatingNavBarBottomPadding
+import com.cleangoal.app.core.ui.PureCapsuleTabStrip
+import com.cleangoal.app.core.ui.CleanGoalBrandLogo
+import com.cleangoal.app.core.ui.PureFloatingIconButton
+import com.cleangoal.app.core.ui.UiState
+import com.cleangoal.app.domain.model.NewsArticle
+import com.cleangoal.app.domain.model.NewsTab
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.launch
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun NewsScreen(
+    viewModel: NewsViewModel,
+    onOpenArticle: (String) -> Unit,
+    onOpenSearch: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val snackbarHostState = remember { SnackbarHostState() }
+    val floatingBottomPadding = LocalFloatingNavBarBottomPadding.current
+    val context = LocalContext.current
+
+    var actionMenuArticle by remember { mutableStateOf<NewsArticle?>(null) }
+    var muteDialogArticle by remember { mutableStateOf<NewsArticle?>(null) }
+
+    LaunchedEffect(uiState.snackbarMessage) {
+        val message = uiState.snackbarMessage ?: return@LaunchedEffect
+        snackbarHostState.showSnackbar(message)
+        viewModel.clearSnackbar()
+    }
+
+    Scaffold(
+        modifier = modifier.fillMaxSize(),
+        containerColor = MaterialTheme.colorScheme.background,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
+        snackbarHost = {
+            SnackbarHost(
+                hostState = snackbarHostState,
+                modifier = Modifier.padding(bottom = floatingBottomPadding),
+            )
+        },
+        topBar = {
+            NewsTopBar(
+                onSearchClick = onOpenSearch,
+                onChannelManagerClick = viewModel::openChannelManager,
+            )
+        },
+    ) { innerPadding ->
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding),
+        ) {
+            when (val tabsState = uiState.tabsState) {
+                is UiState.Loading -> {
+                    NewsListShimmer(bottomPadding = floatingBottomPadding + 12.dp)
+                }
+                is UiState.Error -> {
+                    ErrorRetryView(
+                        message = tabsState.message,
+                        onRetry = viewModel::loadTabs,
+                        modifier = Modifier.padding(bottom = floatingBottomPadding),
+                    )
+                }
+                is UiState.Empty -> {
+                    EmptyStateView(
+                        title = tabsState.message ?: "暂无资讯频道",
+                        icon = Icons.Outlined.Newspaper,
+                        actionLabel = "重新加载",
+                        onAction = viewModel::loadTabs,
+                        modifier = Modifier.padding(bottom = floatingBottomPadding),
+                    )
+                }
+                is UiState.Success -> {
+                    NewsTabsPagerContent(
+                        tabs = tabsState.data,
+                        tabFeeds = uiState.tabFeeds,
+                        onTabVisible = viewModel::ensureTabLoaded,
+                        onRefreshTab = viewModel::refreshTab,
+                        onRetryTab = viewModel::retryTab,
+                        onLoadMore = viewModel::loadMore,
+                        onOpenArticle = onOpenArticle,
+                        onArticleLongClick = { actionMenuArticle = it },
+                    )
+                }
+            }
+        }
+    }
+
+    if (uiState.isChannelSheetVisible && uiState.allAvailableTabs.isNotEmpty()) {
+        ChannelManagerSheet(
+            allAvailableTabs = uiState.allAvailableTabs,
+            enabledTabs = uiState.enabledTabs,
+            onDismiss = viewModel::dismissChannelManager,
+            onSave = viewModel::saveChannelConfiguration,
+            onResetDefault = viewModel::resetDefaultChannels,
+        )
+    }
+
+    actionMenuArticle?.let { article ->
+        ArticleQuickActionSheet(
+            article = article,
+            onDismiss = { actionMenuArticle = null },
+            onBookmark = {
+                viewModel.toggleBookmark(article)
+                actionMenuArticle = null
+            },
+            onMuteKeyword = {
+                muteDialogArticle = article
+                actionMenuArticle = null
+            },
+            onShare = {
+                shareArticleLink(context, article.title, article.shareUrl)
+                actionMenuArticle = null
+            },
+        )
+    }
+
+    muteDialogArticle?.let { article ->
+        QuickMuteKeywordDialog(
+            suggestedText = article.title,
+            onDismiss = { muteDialogArticle = null },
+            onConfirm = { keyword ->
+                viewModel.addMutedKeyword(keyword)
+                muteDialogArticle = null
+            },
+        )
+    }
+}
+
+@Composable
+private fun NewsTopBar(
+    onSearchClick: () -> Unit,
+    onChannelManagerClick: () -> Unit,
+) {
+    Surface(
+        color = MaterialTheme.colorScheme.background,
+        tonalElevation = 0.dp,
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .statusBarsPadding()
+                .height(58.dp)
+                .padding(horizontal = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(9.dp),
+            ) {
+                CleanGoalBrandLogo(size = 28.dp)
+                Text(
+                    text = "净球",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Surface(
+                    shape = RoundedCornerShape(999.dp),
+                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.72f),
+                ) {
+                    Text(
+                        text = "CleanGoal",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                    )
+                }
+            }
+
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                PureFloatingIconButton(
+                    onClick = onSearchClick,
+                    contentDescription = "搜索资讯、球队、球员",
+                    icon = Icons.Rounded.Search,
+                )
+                PureFloatingIconButton(
+                    onClick = onChannelManagerClick,
+                    contentDescription = "频道管理",
+                    icon = Icons.Rounded.Tune,
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun NewsTabsPagerContent(
+    tabs: List<NewsTab>,
+    tabFeeds: Map<String, TabFeedState>,
+    onTabVisible: (NewsTab) -> Unit,
+    onRefreshTab: (NewsTab) -> Unit,
+    onRetryTab: (NewsTab) -> Unit,
+    onLoadMore: (NewsTab) -> Unit,
+    onOpenArticle: (String) -> Unit,
+    onArticleLongClick: (NewsArticle) -> Unit,
+) {
+    val scope = rememberCoroutineScope()
+    val pagerState = rememberPagerState(pageCount = { tabs.size })
+    val listStates = remember { mutableStateMapOf<String, LazyListState>() }
+
+    LaunchedEffect(tabs, pagerState.currentPage) {
+        val safeIdx = pagerState.currentPage.coerceIn(0, tabs.lastIndex)
+        tabs.getOrNull(safeIdx)?.let(onTabVisible)
+    }
+
+    val capsuleItems = remember(tabs) {
+        tabs.map { CapsuleTabItem(id = it.id, label = it.label) }
+    }
+
+    Column(modifier = Modifier.fillMaxSize()) {
+        val selectedIndex = pagerState.currentPage.coerceIn(0, (tabs.size - 1).coerceAtLeast(0))
+
+        PureCapsuleTabStrip(
+            items = capsuleItems,
+            selectedIndex = selectedIndex,
+            onSelect = { index ->
+                val tab = tabs.getOrNull(index) ?: return@PureCapsuleTabStrip
+                val isSelected = index == selectedIndex
+                scope.launch {
+                    if (isSelected) {
+                        val listState = listStates[tab.id]
+                        if (listState != null && listState.firstVisibleItemIndex > 0) {
+                            listState.animateScrollToItem(0)
+                        } else {
+                            onRefreshTab(tab)
+                        }
+                    } else {
+                        pagerState.animateScrollToPage(index)
+                    }
+                }
+            },
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
+        )
+
+        HorizontalPager(
+            state = pagerState,
+            beyondViewportPageCount = 1,
+            key = { index -> tabs.getOrNull(index)?.id ?: index },
+            modifier = Modifier.fillMaxSize(),
+        ) { pageIndex ->
+            val tab = tabs.getOrNull(pageIndex) ?: return@HorizontalPager
+            val feedState = tabFeeds[tab.id] ?: TabFeedState(tab = tab)
+            val listState = listStates.getOrPut(tab.id) { LazyListState() }
+
+            NewsTabFeedPage(
+                tab = tab,
+                feedState = feedState,
+                listState = listState,
+                onRefresh = { onRefreshTab(tab) },
+                onRetry = { onRetryTab(tab) },
+                onLoadMore = { onLoadMore(tab) },
+                onOpenArticle = onOpenArticle,
+                onArticleLongClick = onArticleLongClick,
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun NewsTabFeedPage(
+    tab: NewsTab,
+    feedState: TabFeedState,
+    listState: LazyListState,
+    onRefresh: () -> Unit,
+    onRetry: () -> Unit,
+    onLoadMore: () -> Unit,
+    onOpenArticle: (String) -> Unit,
+    onArticleLongClick: (NewsArticle) -> Unit,
+) {
+    val floatingBottomPadding = LocalFloatingNavBarBottomPadding.current
+
+    PullToRefreshBox(
+        isRefreshing = feedState.isRefreshing,
+        onRefresh = onRefresh,
+        modifier = Modifier.fillMaxSize(),
+    ) {
+        when (val status = feedState.status) {
+            is UiState.Loading -> {
+                NewsListShimmer(bottomPadding = floatingBottomPadding + 12.dp)
+            }
+            is UiState.Error -> {
+                ErrorRetryView(
+                    message = status.message,
+                    onRetry = onRetry,
+                    modifier = Modifier.padding(bottom = floatingBottomPadding),
+                )
+            }
+            is UiState.Empty -> {
+                EmptyStateView(
+                    title = status.message ?: "暂无资讯内容",
+                    subtitle = "下拉或点击下方按钮刷新「${tab.label}」",
+                    icon = Icons.Outlined.Newspaper,
+                    actionLabel = "刷新试试",
+                    onAction = onRefresh,
+                    modifier = Modifier.padding(bottom = floatingBottomPadding),
+                )
+            }
+            is UiState.Success -> {
+                val content = status.data
+                LaunchedEffect(listState, content.articles.size, content.nextPageUrl, feedState.isLoadingMore) {
+                    snapshotFlow {
+                        val layoutInfo = listState.layoutInfo
+                        val total = layoutInfo.totalItemsCount
+                        val lastVisible = layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
+                        total > 0 && lastVisible >= total - 4
+                    }
+                        .distinctUntilChanged()
+                        .collect { nearEnd ->
+                            if (nearEnd && content.nextPageUrl != null && !feedState.isLoadingMore) {
+                                onLoadMore()
+                            }
+                        }
+                }
+
+                val cardStyle = LocalFeedCardStyle.current
+                val density = LocalListDensity.current
+                val itemGap = when (cardStyle) {
+                    FeedCardStyle.SEAMLESS -> 0.dp
+                    FeedCardStyle.GROUPED -> 3.dp
+                    FeedCardStyle.FLOATING -> (density.groupGapDp - 2).coerceAtLeast(6).dp
+                }
+
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(
+                        top = 6.dp,
+                        bottom = floatingBottomPadding + 12.dp,
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(itemGap),
+                ) {
+                    if (content.featuredBanners.isNotEmpty()) {
+                        item(key = "featured_banner_${tab.id}") {
+                            FeaturedBannerCarousel(
+                                banners = content.featuredBanners,
+                                onArticleClick = { onOpenArticle(it.id) },
+                                onArticleLongClick = onArticleLongClick,
+                                modifier = Modifier.padding(bottom = if (cardStyle == FeedCardStyle.SEAMLESS) 6.dp else 0.dp),
+                            )
+                        }
+                    }
+
+                    items(
+                        items = content.articles,
+                        key = { "${tab.id}_${it.id}" },
+                    ) { article ->
+                        NewsArticleCard(
+                            article = article,
+                            onClick = { onOpenArticle(article.id) },
+                            onLongClick = { onArticleLongClick(article) },
+                        )
+                    }
+
+                    item(key = "pagination_footer_${tab.id}") {
+                        PaginationFooter(
+                            isLoadingMore = feedState.isLoadingMore,
+                            errorMessage = feedState.loadMoreError,
+                            hasMore = content.nextPageUrl != null,
+                            onRetry = onLoadMore,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ArticleQuickActionSheet(
+    article: NewsArticle,
+    onDismiss: () -> Unit,
+    onBookmark: () -> Unit,
+    onMuteKeyword: () -> Unit,
+    onShare: () -> Unit,
+) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(bottom = 16.dp),
+        ) {
+            Text(
+                text = article.title,
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
+            )
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            ListItem(
+                headlineContent = { Text("收藏 / 取消收藏") },
+                leadingContent = {
+                    Icon(imageVector = Icons.Outlined.BookmarkAdd, contentDescription = null)
+                },
+                colors = androidx.compose.material3.ListItemDefaults.colors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(onClick = onBookmark),
+            )
+            ListItem(
+                headlineContent = { Text("屏蔽关键词…") },
+                supportingContent = { Text("隐藏包含指定词语的资讯") },
+                leadingContent = {
+                    Icon(imageVector = Icons.Outlined.VisibilityOff, contentDescription = null)
+                },
+                colors = androidx.compose.material3.ListItemDefaults.colors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(onClick = onMuteKeyword),
+            )
+            ListItem(
+                headlineContent = { Text("分享文章链接") },
+                leadingContent = {
+                    Icon(imageVector = Icons.Outlined.Share, contentDescription = null)
+                },
+                colors = androidx.compose.material3.ListItemDefaults.colors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(onClick = onShare),
+            )
+        }
+    }
+}
+
+@Composable
+private fun QuickMuteKeywordDialog(
+    suggestedText: String,
+    onDismiss: () -> Unit,
+    onConfirm: (String) -> Unit,
+) {
+    var keyword by remember { mutableStateOf("") }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("添加屏蔽关键词") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = "包含该关键词的资讯将立即在所有频道中隐藏，随时可在「我的 → 屏蔽词管理」恢复。",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                OutlinedTextField(
+                    value = keyword,
+                    onValueChange = { keyword = it },
+                    placeholder = { Text("例如：花边、转会流言…") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                if (suggestedText.isNotBlank()) {
+                    Text(
+                        text = "原文标题：$suggestedText",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { onConfirm(keyword) },
+                enabled = keyword.trim().isNotEmpty(),
+            ) {
+                Text("确认屏蔽")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("取消")
+            }
+        },
+    )
+}
+
+private fun shareArticleLink(context: Context, title: String, shareUrl: String) {
+    val intent = Intent(Intent.ACTION_SEND).apply {
+        type = "text/plain"
+        putExtra(Intent.EXTRA_SUBJECT, title)
+        putExtra(Intent.EXTRA_TEXT, "$title\n$shareUrl")
+    }
+    runCatching {
+        context.startActivity(Intent.createChooser(intent, "分享资讯"))
+    }
+}

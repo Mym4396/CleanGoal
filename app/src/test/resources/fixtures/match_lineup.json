@@ -1,0 +1,12 @@
+{
+  "match": {"id": "4483791", "weather": "晴"},
+  "info": {
+    "base": {"field": "北城体育场", "referee": "裁判甲", "weather": "晴", "temperature": "12°C"},
+    "lineup": [
+      {"team_A": {"person_id": 101, "person": "林远", "shirtnumber": 9, "captain": 1, "position_x": "A", "position_y": "C", "formation_place": 11}, "team_B": {"person_id": 201, "person": "周衡", "shirtnumber": 10, "position_x": "A", "position_y": "C", "formation_place": 11}}
+    ],
+    "sub": [
+      {"team_A": {"person_id": 112, "person": "陆明", "shirtnumber": 18, "formation_place": 0}, "team_B": {"person_id": 212, "person": "赵嘉", "shirtnumber": 19, "formation_place": 0}}
+    ]
+  }
+}

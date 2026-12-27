@@ -1,0 +1,19 @@
+{
+  "data": {
+    "list": [
+      {
+        "title": "热门",
+        "data": [
+          {"competition_id": "50000004", "season_id": "27502", "label": "超级联赛", "logo": "https://example.invalid/comp/4.png"},
+          {"competition_id": "50000003", "season_id": "27616", "label": "西岸联赛", "logo": "https://example.invalid/comp/3.png"}
+        ]
+      },
+      {
+        "title": "篮球",
+        "data": [
+          {"competition_id": "3010", "season_id": "99999", "label": "虚拟篮球"}
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,30 @@
+# Gradle & Build outputs
+.gradle/
+.kotlin/
+build/
+**/build/
+*.apk
+*.ap_
+*.aab
+*.dex
+*.class
+
+# Local configuration (SDK paths, signing keys)
+local.properties
+*.keystore
+*.jks
+
+# IDE
+.idea/
+*.iml
+.vscode/
+.DS_Store
+Thumbs.db
+captures/
+.externalNativeBuild/
+.cxx/
+*.hprof
+
+# Logs & temp
+*.log
+tmp/

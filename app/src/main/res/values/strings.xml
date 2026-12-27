@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">净球</string>
+    <string name="nav_news">资讯</string>
+    <string name="nav_matches">比赛</string>
+    <string name="nav_my_team">主队</string>
+    <string name="nav_data">数据</string>
+    <string name="nav_mine">我的</string>
+    <string name="action_retry">重新加载</string>
+    <string name="cleangoal_empty_state">暂无内容</string>
+    <string name="state_error_generic">加载失败，请检查网络后重试</string>
+    <string name="data_saver_image_placeholder">省流量模式已隐藏图片，点击加载</string>
+</resources>

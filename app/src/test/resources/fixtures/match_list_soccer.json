@@ -1,0 +1,25 @@
+{
+  "list": [
+    {
+      "match_id": "54483791",
+      "team_A_id": "50000518",
+      "team_A_name": "北城联",
+      "team_A_logo": "https://example.invalid/team/518.png",
+      "team_B_id": "50000534",
+      "team_B_name": "蓝湾FC",
+      "team_B_logo": "https://example.invalid/team/534.png",
+      "start_play": "2026-12-26 12:30:00",
+      "status": "Played",
+      "fs_A": "2",
+      "fs_B": "0",
+      "hts_A": "1",
+      "hts_B": "0",
+      "competition_id": "4",
+      "competition_name": "超级联赛",
+      "round_name": "第17轮",
+      "cmp_type": "soccer"
+    }
+  ],
+  "prevDate": "2026-12-22 00:00:00prev",
+  "nextDate": "2027-01-03 00:00:00next"
+}

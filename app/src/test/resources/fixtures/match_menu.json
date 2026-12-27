@@ -1,0 +1,23 @@
+{
+  "data": {
+    "list": [
+      {"id": 12, "label": "全部", "type": "lottery", "api": "https://example.invalid/data/tab/lottery"},
+      {"id": 125, "label": "竞北", "type": "lottery", "api": "https://example.invalid/data/tab/lotzc"},
+      {"id": 3, "label": "关注", "type": "favor", "api": "https://example.invalid/data/tab/favor"},
+      {"id": 1, "label": "重要", "type": "normal", "api": "https://example.invalid/data/tab/new/important"},
+      {"id": 2, "label": "足球", "type": "normal", "api": "https://example.invalid/data/tab/new/soccer"},
+      {"id": 4, "label": "英超", "type": "league", "league_id": 4, "api": "https://example.invalid/data/tab/league/new/4"},
+      {"id": 5, "label": "西甲", "type": "league", "league_id": 3, "api": "https://example.invalid/data/tab/league/new/3"},
+      {"id": 6, "label": "德甲", "type": "league", "league_id": 5, "api": "https://example.invalid/data/tab/league/new/5"},
+      {"id": 7, "label": "意甲", "type": "league", "league_id": 9, "api": "https://example.invalid/data/tab/league/new/9"},
+      {"id": 8, "label": "法甲", "type": "league", "league_id": 12, "api": "https://example.invalid/data/tab/league/new/12"},
+      {"id": 9, "label": "欧冠", "type": "league", "league_id": 6, "api": "https://example.invalid/data/tab/league/new/6"},
+      {"id": 10, "label": "中超", "type": "league", "league_id": 43, "api": "https://example.invalid/data/tab/league/new/43"},
+      {"id": 68, "label": "NBA", "type": "normal", "api": "https://example.invalid/nba"},
+      {"id": 67, "label": "CBA", "type": "normal", "api": "https://example.invalid/cba"},
+      {"id": 69, "label": "篮球", "type": "normal", "api": "https://example.invalid/bball"},
+      {"id": 107, "label": "网球", "type": "normal", "api": "https://example.invalid/tennis"},
+      {"id": 65, "label": "电竞", "type": "normal", "api": "https://example.invalid/esport"}
+    ]
+  }
+}

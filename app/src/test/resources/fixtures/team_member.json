@@ -1,0 +1,31 @@
+{
+  "code": 0,
+  "data": {
+    "list": [
+      {
+        "title": "教练",
+        "type": "coach",
+        "data": [
+          {
+            "person_id": "50009001",
+            "person_name": "主帅甲",
+            "nationality_name": "虚拟国"
+          }
+        ]
+      },
+      {
+        "title": "前锋",
+        "type": "attacker",
+        "data": [
+          {
+            "person_id": "50000101",
+            "person_name": "林远",
+            "shirtnumber": "9",
+            "age": "24",
+            "nationality_name": "虚拟国"
+          }
+        ]
+      }
+    ]
+  }
+}

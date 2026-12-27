@@ -1,0 +1,32 @@
+{
+  "data": {
+    "list": [
+      {"id": 1, "label": "头条", "type": "normal", "api": "https://example.invalid/v3/archive/app/tabs/getlists?id=1"},
+      {"id": 104, "label": "热门", "type": "hot", "api": "https://example.invalid/v3/archive/app/tabs/getlists?id=104"},
+      {"id": 284, "label": "快讯", "type": "normal", "api": "https://example.invalid/v3/archive/app/tabs/getlists?id=284"},
+      {"id": 253, "label": "足球", "type": "normal", "api": "https://example.invalid/v3/archive/app/tabs/getlists?id=253"},
+      {"id": 55, "label": "深度", "type": "normal", "api": "https://example.invalid/v3/archive/app/tabs/getlists?id=55"},
+      {"id": 3, "label": "英超", "type": "normal", "api": "https://example.invalid/v3/archive/app/tabs/getlists?id=3"},
+      {"id": 5, "label": "西甲", "type": "normal", "api": "https://example.invalid/v3/archive/app/tabs/getlists?id=5"},
+      {"id": 4, "label": "意甲", "type": "normal", "api": "https://example.invalid/v3/archive/app/tabs/getlists?id=4"},
+      {"id": 6, "label": "德甲", "type": "normal", "api": "https://example.invalid/v3/archive/app/tabs/getlists?id=6"},
+      {"id": 12, "label": "法甲", "type": "normal", "api": "https://example.invalid/v3/archive/app/tabs/getlists?id=12"},
+      {"id": 57, "label": "五洲", "type": "normal", "api": "https://example.invalid/v3/archive/app/tabs/getlists?id=57"},
+      {"id": 56, "label": "中超", "type": "normal", "api": "https://example.invalid/v3/archive/app/tabs/getlists?id=56"},
+      {"id": 241, "label": "中甲", "type": "normal", "api": "https://example.invalid/v3/archive/app/tabs/getlists?id=241"},
+      {"id": 11, "label": "集锦", "type": "normal", "api": "https://example.invalid/app/tabs/android/11.json"},
+      {"id": 58, "label": "彩经", "type": "h5", "api": "https://lottery.example.invalid/tips"},
+      {"id": 355, "label": "晒单", "type": "h5", "api": "https://cc.example.invalid/share"},
+      {"id": 257, "label": "游戏", "type": "h5", "api": "https://fun.example.invalid/games"},
+      {"id": 353, "label": "剧情", "type": "h5", "api": "https://immersive.example.invalid/drama"},
+      {"id": 101, "label": "关注", "type": "feed", "api": "https://example.invalid/feed"},
+      {"id": 288, "label": "精选", "type": "basement", "api": "https://example.invalid/base"},
+      {"id": 219, "label": "圈子", "type": "dsite", "api": "https://example.invalid/dsite"},
+      {"id": 100043, "label": "视频", "type": "full_video", "api": "https://example.invalid/video"},
+      {"id": 247, "label": "篮球", "type": "normal", "api": "https://example.invalid/bball"},
+      {"id": 338, "label": "网球", "type": "normal", "api": "https://example.invalid/tennis"},
+      {"id": 249, "label": "电竞", "type": "normal", "api": "https://example.invalid/esport"},
+      {"id": 248, "label": "体坛", "type": "normal", "api": "https://example.invalid/sports"}
+    ]
+  }
+}
