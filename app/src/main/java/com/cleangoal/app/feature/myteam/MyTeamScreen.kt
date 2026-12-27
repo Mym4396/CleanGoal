@@ -10,7 +10,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -77,6 +76,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.cleangoal.app.core.theme.LocalCleanGoalColors
+import com.cleangoal.app.core.theme.LocalFeedCardStyle
 import com.cleangoal.app.core.theme.MatchRowScoreStyle
 import com.cleangoal.app.core.theme.StandingsNumberStyle
 import com.cleangoal.app.core.theme.tabular
@@ -250,7 +250,6 @@ private fun ActiveMyTeamHub(
                     stats = state.statisticSummary,
                     onSwitchTeam = onOpenSwitcher,
                     onOpenFullTeamPage = { onOpenTeamDetail(teamId) },
-                    modifier = Modifier.padding(horizontal = 16.dp),
                 )
             }
 
@@ -273,7 +272,6 @@ private fun ActiveMyTeamHub(
                             match = spotlightMatch,
                             showMatchScores = state.showMatchScores,
                             onClick = { onOpenMatchDetail(spotlightMatch.matchId) },
-                            modifier = Modifier.padding(horizontal = 16.dp),
                         )
                     }
                 }
@@ -346,15 +344,15 @@ private fun MyTeamHeroCard(
 ) {
     val colorScheme = MaterialTheme.colorScheme
     val isDark = colorScheme.background.luminance() < 0.25f
+    val spec = MyTeamCardStyle.styleSpec(
+        style = LocalFeedCardStyle.current,
+        isDark = isDark,
+        variant = MyTeamCardStyle.Variant.SECTION,
+    )
 
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
-        color = if (isDark) colorScheme.surfaceContainerLow else colorScheme.surface,
-        border = BorderStroke(
-            width = if (isDark) 1.dp else 0.5.dp,
-            color = colorScheme.outlineVariant,
-        ),
+    MyTeamCardContainer(
+        spec = spec,
+        modifier = modifier,
     ) {
         Column(
             modifier = Modifier
@@ -367,7 +365,7 @@ private fun MyTeamHeroCard(
                         ),
                     ),
                 )
-                .padding(16.dp),
+                .padding(horizontal = spec.contentHorizontalPadding, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Row(
@@ -555,17 +553,16 @@ private fun NextMatchSpotlightCard(
         1f
     }
 
-    Surface(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .clickable(onClick = onClick),
-        shape = RoundedCornerShape(16.dp),
-        color = if (isDark) colorScheme.surfaceContainerLow else colorScheme.surface,
-        border = BorderStroke(
-            width = if (isLive) 1.5.dp else if (isDark) 1.dp else 0.5.dp,
-            color = if (isLive) pureColors.liveRed.copy(alpha = 0.7f) else colorScheme.outlineVariant,
-        ),
+    val spec = MyTeamCardStyle.styleSpec(
+        style = LocalFeedCardStyle.current,
+        isDark = isDark,
+        variant = MyTeamCardStyle.Variant.SECTION,
+    )
+
+    MyTeamCardContainer(
+        spec = spec,
+        modifier = modifier,
+        onClick = onClick,
     ) {
         Column(
             modifier = Modifier
@@ -758,6 +755,11 @@ private fun RecentFormSection(
             }
         }
 
+        val formTileSpec = MyTeamCardStyle.styleSpec(
+            style = LocalFeedCardStyle.current,
+            isDark = isDark,
+            variant = MyTeamCardStyle.Variant.GRID_TILE,
+        )
         LazyRow(
             contentPadding = PaddingValues(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -767,17 +769,10 @@ private fun RecentFormSection(
                 key = { "form_${it.match.matchId}" },
             ) { item ->
                 val badgeColor = formResultColor(item.result, pureColors)
-                Surface(
-                    shape = RoundedCornerShape(14.dp),
-                    color = if (isDark) colorScheme.surfaceContainerLow else colorScheme.surface,
-                    border = BorderStroke(
-                        width = if (isDark) 1.dp else 0.5.dp,
-                        color = colorScheme.outlineVariant,
-                    ),
-                    modifier = Modifier
-                        .width(136.dp)
-                        .clip(RoundedCornerShape(14.dp))
-                        .clickable { onMatchClick(item.match.matchId) },
+                MyTeamCardContainer(
+                    spec = formTileSpec,
+                    modifier = Modifier.width(136.dp),
+                    onClick = { onMatchClick(item.match.matchId) },
                 ) {
                     Column(
                         modifier = Modifier.padding(10.dp),
@@ -902,7 +897,6 @@ private fun LazyListScope.myTeamNewsSection(
         MyTeamNewsCard(
             article = article,
             onClick = { onOpenArticle(article.id) },
-            modifier = Modifier.padding(horizontal = 16.dp),
         )
     }
 
@@ -942,25 +936,23 @@ private fun MyTeamNewsCard(
 ) {
     val colorScheme = MaterialTheme.colorScheme
     val isDark = colorScheme.background.luminance() < 0.25f
+    val spec = MyTeamCardStyle.styleSpec(
+        style = LocalFeedCardStyle.current,
+        isDark = isDark,
+        variant = MyTeamCardStyle.Variant.SECTION,
+    )
     val isDataSaver = LocalDataSaverMode.current
     val showThumb = !article.thumbUrl.isNullOrBlank() && !isDataSaver
 
-    Surface(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .clickable(onClick = onClick),
-        shape = RoundedCornerShape(14.dp),
-        color = if (isDark) colorScheme.surfaceContainerLow else colorScheme.surface,
-        border = BorderStroke(
-            width = if (isDark) 1.dp else 0.5.dp,
-            color = colorScheme.outlineVariant,
-        ),
+    MyTeamCardContainer(
+        spec = spec,
+        modifier = modifier,
+        onClick = onClick,
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(14.dp),
+                .padding(horizontal = spec.contentHorizontalPadding, vertical = spec.contentVerticalPadding),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -1017,7 +1009,7 @@ private fun MyTeamNewsCard(
                         )
                     }
 
-                    if (article.commentsCount > 0) {
+                    if (article.showComments) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(3.dp),
@@ -1120,7 +1112,6 @@ private fun LazyListScope.myTeamScheduleSection(
                 match = match,
                 showMatchScores = showMatchScores,
                 onClick = { onOpenMatch(match.matchId) },
-                modifier = Modifier.padding(horizontal = 16.dp),
             )
         }
     }
@@ -1141,7 +1132,6 @@ private fun LazyListScope.myTeamScheduleSection(
                 match = match,
                 showMatchScores = showMatchScores,
                 onClick = { onOpenMatch(match.matchId) },
-                modifier = Modifier.padding(horizontal = 16.dp),
             )
         }
     }
@@ -1164,22 +1154,21 @@ private fun TeamScheduleMatchRow(
         null
     }
 
-    Surface(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .clickable(onClick = onClick),
-        shape = RoundedCornerShape(14.dp),
-        color = if (isDark) colorScheme.surfaceContainerLow else colorScheme.surface,
-        border = BorderStroke(
-            width = if (isDark) 1.dp else 0.5.dp,
-            color = colorScheme.outlineVariant,
-        ),
+    val spec = MyTeamCardStyle.styleSpec(
+        style = LocalFeedCardStyle.current,
+        isDark = isDark,
+        variant = MyTeamCardStyle.Variant.SECTION,
+    )
+
+    MyTeamCardContainer(
+        spec = spec,
+        modifier = modifier,
+        onClick = onClick,
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 12.dp),
+                .padding(horizontal = spec.contentHorizontalPadding, vertical = spec.contentVerticalPadding),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Row(
@@ -1328,7 +1317,6 @@ private fun LazyListScope.myTeamDataAndSquadSection(
         item(key = "team_core_stats_card") {
             TeamCoreStatsCard(
                 stats = stats,
-                modifier = Modifier.padding(horizontal = 16.dp),
             )
         }
 
@@ -1337,7 +1325,6 @@ private fun LazyListScope.myTeamDataAndSquadSection(
                 TeamLeadersCard(
                     leaders = stats.leaders,
                     onPlayerClick = onOpenPlayerDetail,
-                    modifier = Modifier.padding(horizontal = 16.dp),
                 )
             }
         }
@@ -1348,7 +1335,6 @@ private fun LazyListScope.myTeamDataAndSquadSection(
                     primaryTeamId = primaryTeamId,
                     rows = stats.nearbyStandings,
                     onTeamClick = onOpenTeamDetail,
-                    modifier = Modifier.padding(horizontal = 16.dp),
                 )
             }
         }
@@ -1382,7 +1368,6 @@ private fun LazyListScope.myTeamDataAndSquadSection(
             SquadGroupCard(
                 group = group,
                 onPlayerClick = onOpenPlayerDetail,
-                modifier = Modifier.padding(horizontal = 16.dp),
             )
         }
     } else {
@@ -1418,17 +1403,18 @@ private fun TeamCoreStatsCard(
     val colorScheme = MaterialTheme.colorScheme
     val isDark = colorScheme.background.luminance() < 0.25f
 
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        color = if (isDark) colorScheme.surfaceContainerLow else colorScheme.surface,
-        border = BorderStroke(
-            width = if (isDark) 1.dp else 0.5.dp,
-            color = colorScheme.outlineVariant,
-        ),
+    val spec = MyTeamCardStyle.styleSpec(
+        style = LocalFeedCardStyle.current,
+        isDark = isDark,
+        variant = MyTeamCardStyle.Variant.SECTION,
+    )
+
+    MyTeamCardContainer(
+        spec = spec,
+        modifier = modifier,
     ) {
         Column(
-            modifier = Modifier.padding(16.dp),
+            modifier = Modifier.padding(horizontal = spec.contentHorizontalPadding, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Row(
@@ -1498,16 +1484,17 @@ private fun TeamLeadersCard(
     val colorScheme = MaterialTheme.colorScheme
     val isDark = colorScheme.background.luminance() < 0.25f
 
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        color = if (isDark) colorScheme.surfaceContainerLow else colorScheme.surface,
-        border = BorderStroke(
-            width = if (isDark) 1.dp else 0.5.dp,
-            color = colorScheme.outlineVariant,
-        ),
+    val spec = MyTeamCardStyle.styleSpec(
+        style = LocalFeedCardStyle.current,
+        isDark = isDark,
+        variant = MyTeamCardStyle.Variant.SECTION,
+    )
+
+    MyTeamCardContainer(
+        spec = spec,
+        modifier = modifier,
     ) {
-        Column(modifier = Modifier.padding(16.dp)) {
+        Column(modifier = Modifier.padding(horizontal = spec.contentHorizontalPadding, vertical = 16.dp)) {
             Text(
                 text = "队内数据领跑",
                 style = MaterialTheme.typography.titleMedium,
@@ -1583,16 +1570,17 @@ private fun NearbyStandingsCard(
     val colorScheme = MaterialTheme.colorScheme
     val isDark = colorScheme.background.luminance() < 0.25f
 
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        color = if (isDark) colorScheme.surfaceContainerLow else colorScheme.surface,
-        border = BorderStroke(
-            width = if (isDark) 1.dp else 0.5.dp,
-            color = colorScheme.outlineVariant,
-        ),
+    val spec = MyTeamCardStyle.styleSpec(
+        style = LocalFeedCardStyle.current,
+        isDark = isDark,
+        variant = MyTeamCardStyle.Variant.SECTION,
+    )
+
+    MyTeamCardContainer(
+        spec = spec,
+        modifier = modifier,
     ) {
-        Column(modifier = Modifier.padding(16.dp)) {
+        Column(modifier = Modifier.padding(horizontal = spec.contentHorizontalPadding, vertical = 16.dp)) {
             Text(
                 text = "积分榜位置",
                 style = MaterialTheme.typography.titleMedium,
@@ -1692,16 +1680,17 @@ private fun SquadGroupCard(
     val colorScheme = MaterialTheme.colorScheme
     val isDark = colorScheme.background.luminance() < 0.25f
 
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        color = if (isDark) colorScheme.surfaceContainerLow else colorScheme.surface,
-        border = BorderStroke(
-            width = if (isDark) 1.dp else 0.5.dp,
-            color = colorScheme.outlineVariant,
-        ),
+    val spec = MyTeamCardStyle.styleSpec(
+        style = LocalFeedCardStyle.current,
+        isDark = isDark,
+        variant = MyTeamCardStyle.Variant.SECTION,
+    )
+
+    MyTeamCardContainer(
+        spec = spec,
+        modifier = modifier,
     ) {
-        Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
+        Column(modifier = Modifier.padding(horizontal = spec.contentHorizontalPadding, vertical = 12.dp)) {
             Text(
                 text = "${group.groupTitle} (${group.members.size})",
                 style = MaterialTheme.typography.titleSmall.tabular(),

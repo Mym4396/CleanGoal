@@ -60,6 +60,7 @@ import com.cleangoal.app.core.theme.tabular
 import com.cleangoal.app.core.ui.LocalFloatingNavBarBottomPadding
 import com.cleangoal.app.core.ui.CleanGoalBrandLogo
 import com.cleangoal.app.core.ui.SafeAsyncImage
+import com.cleangoal.app.core.update.UpdateCheckRow
 
 @Composable
 fun MineScreen(
@@ -170,6 +171,11 @@ fun MineScreen(
                     badgeText = null,
                     onClick = onOpenSettings,
                 )
+                HorizontalDivider(
+                    color = colorScheme.outlineVariant,
+                    modifier = Modifier.padding(start = 56.dp),
+                )
+                UpdateCheckRow()
                 HorizontalDivider(
                     color = colorScheme.outlineVariant,
                     modifier = Modifier.padding(start = 56.dp),

@@ -168,6 +168,12 @@ class SettingsViewModel(
         }
     }
 
+    fun setAutoHideTopBarOnScroll(enabled: Boolean) {
+        viewModelScope.launch {
+            preferencesRepository.setAutoHideTopBarOnScroll(enabled)
+        }
+    }
+
     fun setArticleFontScale(scale: Float) {
         val clamped = scale.coerceIn(
             SettingsUiState.MIN_SLIDER_FONT_SCALE,

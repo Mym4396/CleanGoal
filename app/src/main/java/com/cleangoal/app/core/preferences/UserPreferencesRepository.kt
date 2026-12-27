@@ -35,6 +35,7 @@ class UserPreferencesRepository(
         val SHOW_NAV_BAR_LABELS = booleanPreferencesKey("show_nav_bar_labels")
         val HIGH_REFRESH_RATE = booleanPreferencesKey("high_refresh_rate")
         val AUTO_HIDE_BOTTOM_BAR_ON_SCROLL = booleanPreferencesKey("auto_hide_bottom_bar_on_scroll")
+        val AUTO_HIDE_TOP_BAR_ON_SCROLL = booleanPreferencesKey("auto_hide_top_bar_on_scroll")
         val ARTICLE_FONT_SCALE = floatPreferencesKey("article_font_scale")
         val ENABLED_NEWS_TAB_IDS = stringPreferencesKey("enabled_news_tab_ids")
         val DATA_SAVER_NO_IMAGES = booleanPreferencesKey("data_saver_no_images")
@@ -110,6 +111,7 @@ class UserPreferencesRepository(
                 primaryTeamId = prefs[Keys.PRIMARY_TEAM_ID]?.takeIf { it.isNotBlank() },
                 primaryTeamName = prefs[Keys.PRIMARY_TEAM_NAME]?.takeIf { it.isNotBlank() },
                 primaryTeamLogoUrl = prefs[Keys.PRIMARY_TEAM_LOGO_URL]?.takeIf { it.isNotBlank() },
+                autoHideTopBarOnScroll = prefs[Keys.AUTO_HIDE_TOP_BAR_ON_SCROLL] ?: true,
             )
         }
 
@@ -159,6 +161,10 @@ class UserPreferencesRepository(
 
     suspend fun setAutoHideBottomBarOnScroll(enabled: Boolean) {
         dataStore.edit { it[Keys.AUTO_HIDE_BOTTOM_BAR_ON_SCROLL] = enabled }
+    }
+
+    suspend fun setAutoHideTopBarOnScroll(enabled: Boolean) {
+        dataStore.edit { it[Keys.AUTO_HIDE_TOP_BAR_ON_SCROLL] = enabled }
     }
 
     suspend fun setArticleFontScale(scale: Float) {

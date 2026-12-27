@@ -29,6 +29,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import coil.compose.AsyncImage
 import coil.compose.SubcomposeAsyncImage
 import coil.request.ImageRequest
 import coil.size.Precision
@@ -45,6 +46,9 @@ val LocalDataSaverMode = staticCompositionLocalOf { false }
  * @param isGif Explicit hint that [url] is an animated GIF. When false, URLs ending in `.gif`
  * (or using `format=gif` directives) are still detected automatically. Only GIF requests get a
  * bounded decode size cap; static images keep layout-constraint sizing so high-res images stay sharp.
+ * @param placeholderUrl Optional lightweight preview URL (e.g. server-precompressed `data-src`)
+ * rendered with a non-subcompose [AsyncImage] while [url] is loading. Falls back to the plain
+ * [placeholderColor] box when null or blank.
  */
 @Composable
 fun SafeAsyncImage(
@@ -56,6 +60,7 @@ fun SafeAsyncImage(
     showDataSaverLabel: Boolean = false,
     placeholderColor: Color = MaterialTheme.colorScheme.surfaceContainerHigh,
     isGif: Boolean = false,
+    placeholderUrl: String? = null,
 ) {
     val isDataSaver = LocalDataSaverMode.current && !bypassDataSaver
     var userRevealed by remember(url) { mutableStateOf(false) }
@@ -131,13 +136,22 @@ fun SafeAsyncImage(
         modifier = imageModifier,
         contentScale = contentScale,
         loading = {
-            // Static low-cost placeholder instead of an infinite shimmer animation per loading
-            // image. Also honors placeholderColor (e.g. Color.Transparent in fullscreen gallery).
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(placeholderColor),
-            )
+            val preview = placeholderUrl
+            if (!preview.isNullOrBlank()) {
+                LoadingPreviewImage(
+                    previewUrl = preview,
+                    contentScale = contentScale,
+                    backgroundColor = placeholderColor,
+                )
+            } else {
+                // Static low-cost placeholder instead of an infinite shimmer animation per loading
+                // image. Also honors placeholderColor (e.g. Color.Transparent in fullscreen gallery).
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(placeholderColor),
+                )
+            }
         },
         error = {
             ImageFallbackBox(
@@ -147,6 +161,41 @@ fun SafeAsyncImage(
             )
         },
     )
+}
+
+/**
+ * Lightweight non-subcompose preview shown while the main image loads.
+ * Isolated [remember] keys on [previewUrl] keep the [ImageRequest] identity stable across parent
+ * recompositions so an in-flight preview download is never cancelled and restarted.
+ */
+@Composable
+private fun LoadingPreviewImage(
+    previewUrl: String,
+    contentScale: ContentScale,
+    backgroundColor: Color,
+) {
+    val context = LocalContext.current
+    val normalizedPreviewUrl = remember(previewUrl) {
+        ImageLoadingPolicy.normalizeImageUrl(previewUrl)
+    }
+    val previewRequest = remember(normalizedPreviewUrl, context) {
+        ImageRequest.Builder(context)
+            .data(normalizedPreviewUrl)
+            .crossfade(false)
+            .build()
+    }
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(backgroundColor),
+    ) {
+        AsyncImage(
+            model = previewRequest,
+            contentDescription = null,
+            modifier = Modifier.fillMaxSize(),
+            contentScale = contentScale,
+        )
+    }
 }
 
 @Composable

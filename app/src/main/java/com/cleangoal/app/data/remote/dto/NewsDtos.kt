@@ -93,6 +93,7 @@ data class NewsArticleDto(
     val title: String = "",
     val description: String? = null,
     @SerialName("comments_total") val commentsTotal: JsonPrimitive? = null,
+    @SerialName("show_comments") val showComments: Boolean = true,
     val thumb: String? = null,
     @SerialName("published_at") val publishedAt: String? = null,
     @SerialName("created_at") val createdAt: String? = null,

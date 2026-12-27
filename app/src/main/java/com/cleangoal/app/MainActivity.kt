@@ -52,6 +52,8 @@ import com.cleangoal.app.core.theme.CleanGoalTheme
 import com.cleangoal.app.core.ui.FloatingNavTab
 import com.cleangoal.app.core.ui.FrostedFloatingNavBar
 import com.cleangoal.app.core.ui.LocalAppIconStyle
+import com.cleangoal.app.core.ui.LocalAutoHideTopBarOnScroll
+import com.cleangoal.app.core.ui.LocalCurrentDestination
 import com.cleangoal.app.core.ui.LocalFloatingNavBarBottomPadding
 import com.cleangoal.app.core.ui.LocalFloatingNavBarScrollController
 import com.cleangoal.app.core.ui.LocalHazeState
@@ -97,6 +99,7 @@ class MainActivity : ComponentActivity() {
                     dataContainer = app.dataContainer,
                     primaryTeamLogoUrl = prefs.primaryTeamLogoUrl,
                     autoHideBottomBarOnScroll = prefs.autoHideBottomBarOnScroll,
+                    autoHideTopBarOnScroll = prefs.autoHideTopBarOnScroll,
                     appIconStyle = prefs.appIconStyle,
                     dockBackdropStyle = prefs.dockBackdropStyle,
                     showNavBarLabels = prefs.showNavBarLabels,
@@ -116,6 +119,7 @@ private fun CleanGoalRootShell(
     dataContainer: DataContainer,
     primaryTeamLogoUrl: String?,
     autoHideBottomBarOnScroll: Boolean,
+    autoHideTopBarOnScroll: Boolean,
     appIconStyle: AppIconStyle,
     dockBackdropStyle: DockBackdropStyle,
     showNavBarLabels: Boolean,
@@ -201,6 +205,8 @@ private fun CleanGoalRootShell(
         LocalFloatingNavBarBottomPadding provides floatingBottomPadding,
         LocalFloatingNavBarScrollController provides scrollController,
         LocalAppIconStyle provides appIconStyle,
+        LocalAutoHideTopBarOnScroll provides autoHideTopBarOnScroll,
+        LocalCurrentDestination provides currentDestination,
     ) {
         Surface(
             modifier = Modifier.fillMaxSize(),

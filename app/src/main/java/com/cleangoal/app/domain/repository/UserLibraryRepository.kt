@@ -34,6 +34,13 @@ interface UserLibraryRepository {
         logoUrl: String?,
     ): Boolean
 
+    suspend fun updateFavoriteLogo(
+        type: String,
+        entityId: String,
+        logoUrl: String,
+    ) {
+    }
+
     fun observeMutedKeywords(): Flow<List<MutedKeywordEntity>>
     suspend fun addMutedKeyword(keyword: String)
     suspend fun removeMutedKeyword(keyword: String)

@@ -233,6 +233,7 @@ object NewsMapper {
             authorName = author,
             category = dto.category?.trim()?.takeIf { it.isNotEmpty() },
             shareUrl = shareUrl,
+            showComments = dto.showComments,
         )
     }
 }

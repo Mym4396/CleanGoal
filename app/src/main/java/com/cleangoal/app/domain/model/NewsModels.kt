@@ -24,6 +24,7 @@ data class NewsArticle(
     val authorName: String? = null,
     val category: String? = null,
     val shareUrl: String = DataSourceConfig.articleShareUrl(id),
+    val showComments: Boolean = true,
 )
 
 data class NewsFeedPage(

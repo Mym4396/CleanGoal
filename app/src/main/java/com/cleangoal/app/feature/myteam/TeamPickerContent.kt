@@ -1,8 +1,6 @@
 package com.cleangoal.app.feature.myteam
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -52,6 +50,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.cleangoal.app.core.theme.LocalFeedCardStyle
 import com.cleangoal.app.core.ui.EmptyStateView
 import com.cleangoal.app.core.ui.ErrorRetryView
 import com.cleangoal.app.core.ui.SafeAsyncImage
@@ -90,9 +89,7 @@ fun TeamPickerContent(
     ) {
         if (showWelcomeHeader) {
             item(key = "welcome_banner") {
-                TeamPickerWelcomeBanner(
-                    modifier = Modifier.padding(horizontal = 16.dp),
-                )
+                TeamPickerWelcomeBanner()
             }
         }
 
@@ -167,7 +164,6 @@ fun TeamPickerContent(
                             team = team,
                             isSelected = team.teamId == selectedTeamId,
                             onClick = { onSelectTeam(team.teamId, team.name, team.logoUrl) },
-                            modifier = Modifier.padding(horizontal = 16.dp),
                         )
                     }
                 }
@@ -245,15 +241,15 @@ private fun TeamPickerWelcomeBanner(
 ) {
     val colorScheme = MaterialTheme.colorScheme
     val isDark = colorScheme.background.luminance() < 0.25f
+    val spec = MyTeamCardStyle.styleSpec(
+        style = LocalFeedCardStyle.current,
+        isDark = isDark,
+        variant = MyTeamCardStyle.Variant.SECTION,
+    )
 
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
-        color = if (isDark) colorScheme.surfaceContainerLow else colorScheme.surface,
-        border = BorderStroke(
-            width = if (isDark) 1.dp else 0.5.dp,
-            color = colorScheme.outlineVariant,
-        ),
+    MyTeamCardContainer(
+        spec = spec,
+        modifier = modifier,
     ) {
         Box(
             modifier = Modifier
@@ -363,21 +359,17 @@ private fun PopularClubGridCard(
 ) {
     val colorScheme = MaterialTheme.colorScheme
     val isDark = colorScheme.background.luminance() < 0.25f
+    val spec = MyTeamCardStyle.styleSpec(
+        style = LocalFeedCardStyle.current,
+        isDark = isDark,
+        variant = MyTeamCardStyle.Variant.GRID_TILE,
+        isSelected = isSelected,
+    )
 
-    Surface(
-        modifier = modifier
-            .clip(RoundedCornerShape(14.dp))
-            .clickable(onClick = onClick),
-        shape = RoundedCornerShape(14.dp),
-        color = when {
-            isSelected -> colorScheme.primaryContainer.copy(alpha = if (isDark) 0.35f else 0.5f)
-            isDark -> colorScheme.surfaceContainerLow
-            else -> colorScheme.surface
-        },
-        border = BorderStroke(
-            width = if (isSelected) 1.5.dp else if (isDark) 1.dp else 0.5.dp,
-            color = if (isSelected) colorScheme.primary else colorScheme.outlineVariant,
-        ),
+    MyTeamCardContainer(
+        spec = spec,
+        modifier = modifier,
+        onClick = onClick,
     ) {
         Box(modifier = Modifier.fillMaxWidth()) {
             Column(
@@ -461,23 +453,22 @@ private fun SearchTeamResultCard(
 ) {
     val colorScheme = MaterialTheme.colorScheme
     val isDark = colorScheme.background.luminance() < 0.25f
+    val spec = MyTeamCardStyle.styleSpec(
+        style = LocalFeedCardStyle.current,
+        isDark = isDark,
+        variant = MyTeamCardStyle.Variant.SECTION,
+        isSelected = isSelected,
+    )
 
-    Surface(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .clickable(onClick = onClick),
-        shape = RoundedCornerShape(14.dp),
-        color = if (isDark) colorScheme.surfaceContainerLow else colorScheme.surface,
-        border = BorderStroke(
-            width = if (isSelected) 1.5.dp else if (isDark) 1.dp else 0.5.dp,
-            color = if (isSelected) colorScheme.primary else colorScheme.outlineVariant,
-        ),
+    MyTeamCardContainer(
+        spec = spec,
+        modifier = modifier,
+        onClick = onClick,
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 12.dp),
+                .padding(horizontal = spec.contentHorizontalPadding, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             SafeAsyncImage(
@@ -510,12 +501,13 @@ private fun SearchTeamResultCard(
             Spacer(modifier = Modifier.width(10.dp))
             Surface(
                 shape = RoundedCornerShape(10.dp),
-                color = if (isSelected) colorScheme.primary else colorScheme.primaryContainer,
+                color = colorScheme.primaryContainer,
             ) {
                 Text(
                     text = if (isSelected) "当前主队" else "设为主队",
                     style = MaterialTheme.typography.labelMedium,
-                    color = if (isSelected) colorScheme.onPrimary else colorScheme.onPrimaryContainer,
+                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                    color = colorScheme.onPrimaryContainer,
                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                 )
             }

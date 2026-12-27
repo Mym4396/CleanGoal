@@ -43,6 +43,7 @@ import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.SwipeVertical
 import androidx.compose.material.icons.rounded.TextFields
 import androidx.compose.material.icons.rounded.Timer
+import androidx.compose.material.icons.rounded.UnfoldLess
 import androidx.compose.material.icons.rounded.ViewAgenda
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.CircularProgressIndicator
@@ -289,6 +290,17 @@ fun SettingsScreen(
                         subtitle = "下滑浏览列表时自动隐去磨砂底栏并释放渲染开销，上滑即时浮现",
                         checked = state.preferences.autoHideBottomBarOnScroll,
                         onCheckedChange = viewModel::setAutoHideBottomBarOnScroll,
+                    )
+                    HorizontalDivider(
+                        color = colorScheme.outlineVariant,
+                        modifier = Modifier.padding(start = 54.dp),
+                    )
+                    SettingsSwitchRow(
+                        icon = Icons.Rounded.UnfoldLess,
+                        title = "浏览时自动隐藏顶栏",
+                        subtitle = "下滑浏览列表时收起顶部栏扩展阅读视野，上滑即时恢复",
+                        checked = state.preferences.autoHideTopBarOnScroll,
+                        onCheckedChange = viewModel::setAutoHideTopBarOnScroll,
                     )
                 }
             }

@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.dp
 import com.cleangoal.app.BuildConfig
 import com.cleangoal.app.core.theme.tabular
 import com.cleangoal.app.core.ui.CleanGoalBrandLogo
+import com.cleangoal.app.core.update.UpdateCheckRow
 
 private data class OpenSourceCredit(
     val name: String,
@@ -150,44 +151,51 @@ fun AboutScreen(
                         color = colorScheme.outlineVariant,
                     ),
                 ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(
-                                Brush.verticalGradient(
-                                    colors = listOf(
-                                        colorScheme.primary.copy(alpha = if (isDark) 0.18f else 0.10f),
-                                        Color.Transparent,
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(
+                                    Brush.verticalGradient(
+                                        colors = listOf(
+                                            colorScheme.primary.copy(alpha = if (isDark) 0.18f else 0.10f),
+                                            Color.Transparent,
+                                        ),
                                     ),
-                                ),
-                            )
-                            .padding(20.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        CleanGoalBrandLogo(size = 60.dp)
-                        Text(
-                            text = "CleanGoal 净球",
-                            style = MaterialTheme.typography.headlineSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = colorScheme.onSurface,
-                        )
-                        Surface(
-                            shape = RoundedCornerShape(10.dp),
-                            color = colorScheme.secondaryContainer,
+                                )
+                                .padding(20.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
+                            CleanGoalBrandLogo(size = 60.dp)
                             Text(
-                                text = "版本 v${BuildConfig.VERSION_NAME} (Build ${BuildConfig.VERSION_CODE})",
-                                style = MaterialTheme.typography.labelMedium.tabular(),
-                                color = colorScheme.onSecondaryContainer,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                text = "CleanGoal 净球",
+                                style = MaterialTheme.typography.headlineSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = colorScheme.onSurface,
+                            )
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = colorScheme.secondaryContainer,
+                            ) {
+                                Text(
+                                    text = "版本 v${BuildConfig.VERSION_NAME} (Build ${BuildConfig.VERSION_CODE})",
+                                    style = MaterialTheme.typography.labelMedium.tabular(),
+                                    color = colorScheme.onSecondaryContainer,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                )
+                            }
+                            Text(
+                                text = "开源、只读的 Android 足球资讯与赛程客户端",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = colorScheme.onSurfaceVariant,
                             )
                         }
-                        Text(
-                            text = "开源、只读的 Android 足球资讯与赛程客户端",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = colorScheme.onSurfaceVariant,
+                        HorizontalDivider(
+                            color = colorScheme.outlineVariant,
+                            modifier = Modifier.padding(horizontal = 20.dp),
                         )
+                        UpdateCheckRow()
                     }
                 }
             }

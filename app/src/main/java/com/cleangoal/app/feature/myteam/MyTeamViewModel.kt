@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.cleangoal.app.core.database.FavoriteEntity
+import com.cleangoal.app.core.database.MutedKeywordEntity
 import com.cleangoal.app.core.preferences.UserPreferencesRepository
 import com.cleangoal.app.data.di.DataContainer
 import com.cleangoal.app.domain.filter.IdNormalizer
@@ -19,6 +20,7 @@ import com.cleangoal.app.domain.repository.EntityRepository
 import com.cleangoal.app.domain.repository.SearchRepository
 import com.cleangoal.app.domain.repository.UserLibraryRepository
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
@@ -136,6 +138,11 @@ private data class PickerInteractionState(
     val selectedSubTab: MyTeamSubTab = MyTeamSubTab.NEWS,
 )
 
+private data class MutedKeywordsAndCrests(
+    val mutedKeywords: List<MutedKeywordEntity>,
+    val resolvedLogos: Map<String, String>,
+)
+
 class MyTeamViewModel(
     private val preferencesRepository: UserPreferencesRepository,
     private val entityRepository: EntityRepository,
@@ -143,11 +150,13 @@ class MyTeamViewModel(
     private val userLibraryRepository: UserLibraryRepository,
     private val clockMillis: () -> Long = System::currentTimeMillis,
     private val searchDebounceMs: Long = 300L,
+    private val crestResolver: TeamCrestResolver = TeamCrestResolver(entityRepository),
 ) : ViewModel() {
 
     private val popularClubs: List<PopularClubPreset> = entityRepository.getPopularClubs()
     private val hubState = MutableStateFlow(HubContentState())
     private val pickerState = MutableStateFlow(PickerInteractionState())
+    private val resolvedCrests = MutableStateFlow<Map<String, String>>(emptyMap())
 
     private var loadTeamJob: Job? = null
     private var searchJob: Job? = null
@@ -156,10 +165,14 @@ class MyTeamViewModel(
     val uiState: StateFlow<MyTeamUiState> = combine(
         preferencesRepository.preferences,
         userLibraryRepository.observeFavoritesByType(FavoriteEntity.TYPE_TEAM),
-        userLibraryRepository.observeMutedKeywords(),
+        combine(userLibraryRepository.observeMutedKeywords(), resolvedCrests) { muted, crests ->
+            MutedKeywordsAndCrests(muted, crests)
+        },
         hubState,
         pickerState,
-    ) { prefs, followedTeams, mutedKeywords, hub, picker ->
+    ) { prefs, followedTeams, mutedAndCrests, hub, picker ->
+        val mutedKeywords = mutedAndCrests.mutedKeywords
+        val crests = mutedAndCrests.resolvedLogos
         val keywords = mutedKeywords
             .map { it.keyword.trim() }
             .filter { it.isNotEmpty() }
@@ -176,7 +189,18 @@ class MyTeamViewModel(
         }
 
         val resolvedName = prefs.primaryTeamName ?: hub.teamProfile?.name
-        val resolvedLogo = prefs.primaryTeamLogoUrl ?: hub.teamProfile?.logoUrl
+        val resolvedLogo = prefs.primaryTeamLogoUrl
+            ?: hub.teamProfile?.logoUrl
+            ?: prefs.primaryTeamId?.let { pid -> crests[pid] ?: crests[IdNormalizer.toPrefixedEntityId(pid)] }
+
+        val mergedFollowedTeams = followedTeams.map { fav ->
+            if (fav.logoUrl.isNullOrBlank()) {
+                val logo = crests[fav.entityId] ?: crests[IdNormalizer.toPrefixedEntityId(fav.entityId)]
+                if (!logo.isNullOrBlank()) fav.copy(logoUrl = logo) else fav
+            } else {
+                fav
+            }
+        }
 
         MyTeamUiState(
             isLoadingPreferences = false,
@@ -184,8 +208,10 @@ class MyTeamViewModel(
             primaryTeamName = resolvedName,
             primaryTeamLogoUrl = resolvedLogo,
             showMatchScores = prefs.showMatchScores,
-            followedTeams = followedTeams,
-            popularClubs = popularClubs,
+            followedTeams = mergedFollowedTeams,
+            popularClubs = popularClubs.map { club ->
+                club.copy(logoUrl = crests[club.teamId] ?: club.logoUrl)
+            },
             selectedLeagueFilter = picker.selectedLeagueFilter,
             searchQuery = picker.searchQuery,
             isSearchingTeams = picker.isSearchingTeams,
@@ -228,6 +254,102 @@ class MyTeamViewModel(
                         loadTeamData(teamId = teamId, isRefresh = false)
                     }
                 }
+        }
+        startTeamCrestBackfill()
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private fun startTeamCrestBackfill() {
+        viewModelScope.launch {
+            combine(
+                preferencesRepository.preferences,
+                userLibraryRepository.observeFavoritesByType(FavoriteEntity.TYPE_TEAM),
+            ) { prefs, favorites ->
+                val missingPrimaryId = prefs.primaryTeamId?.takeIf { prefs.primaryTeamLogoUrl.isNullOrBlank() }
+                val missingPrimaryKey = missingPrimaryId?.let { it to prefs.primaryTeamName.orEmpty() }
+                val missingFavKey = favorites
+                    .filter { it.logoUrl.isNullOrBlank() }
+                    .map { it.entityId to it.name }
+                    .distinct()
+                    .sortedBy { it.first }
+                Triple(missingPrimaryKey to missingFavKey, prefs, favorites)
+            }
+                .distinctUntilChanged { old, new -> old.first == new.first }
+                .collect { (_, prefs, favorites) ->
+                    val missingPresetIds = popularClubs
+                        .filter { it.logoUrl.isNullOrBlank() }
+                        .map { it.teamId }
+                    val missingFavs = favorites.filter { it.logoUrl.isNullOrBlank() }
+                    val missingPrimaryId = prefs.primaryTeamId?.takeIf { prefs.primaryTeamLogoUrl.isNullOrBlank() }
+                    val idsToResolve = (
+                        missingPresetIds +
+                            missingFavs.map { it.entityId } +
+                            listOfNotNull(missingPrimaryId)
+                        ).distinct()
+
+                    val resolved = crestResolver.resolveLogos(idsToResolve)
+                    mergeResolvedCrests(resolved)
+
+                    missingFavs.forEach { fav ->
+                        val logo = resolved[fav.entityId]
+                            ?: resolved[IdNormalizer.toPrefixedEntityId(fav.entityId)]
+                        if (!logo.isNullOrBlank()) {
+                            try {
+                                userLibraryRepository.updateFavoriteLogo(
+                                    type = FavoriteEntity.TYPE_TEAM,
+                                    entityId = fav.entityId,
+                                    logoUrl = logo,
+                                )
+                            } catch (ce: CancellationException) {
+                                throw ce
+                            } catch (_: Throwable) {
+                                // In-memory crests still apply when local persistence fails.
+                            }
+                        }
+                    }
+
+                    if (!missingPrimaryId.isNullOrBlank()) {
+                        val primaryLogo = resolved[missingPrimaryId]
+                            ?: resolved[IdNormalizer.toPrefixedEntityId(missingPrimaryId)]
+                            ?: crestResolver.cachedLogo(missingPrimaryId)
+                        if (!primaryLogo.isNullOrBlank()) {
+                            val normalizedPrimaryId = IdNormalizer.toPrefixedEntityId(missingPrimaryId)
+                            val primaryTeamName = prefs.primaryTeamName?.takeIf { it.isNotBlank() }
+                                ?: favorites.firstOrNull { fav ->
+                                    IdNormalizer.toPrefixedEntityId(fav.entityId) == normalizedPrimaryId
+                                }?.name
+                                ?: popularClubs.firstOrNull { club ->
+                                    IdNormalizer.toPrefixedEntityId(club.teamId) == normalizedPrimaryId
+                                }?.name
+                                ?: ""
+                            try {
+                                preferencesRepository.setPrimaryTeam(
+                                    teamId = missingPrimaryId,
+                                    teamName = primaryTeamName,
+                                    teamLogoUrl = primaryLogo,
+                                )
+                            } catch (ce: CancellationException) {
+                                throw ce
+                            } catch (_: Throwable) {
+                                // Preference persistence failure should not break the picker.
+                            }
+                        }
+                    }
+                }
+        }
+    }
+
+    private fun mergeResolvedCrests(resolved: Map<String, String>) {
+        if (resolved.isEmpty()) return
+        resolvedCrests.update { current ->
+            val next = current.toMutableMap()
+            resolved.forEach { (teamId, logo) ->
+                if (logo.isNotBlank()) {
+                    next[teamId] = logo
+                    next[IdNormalizer.toPrefixedEntityId(teamId)] = logo
+                }
+            }
+            next
         }
     }
 
@@ -334,11 +456,12 @@ class MyTeamViewModel(
             )
         }
 
+        val effectiveLogoUrl = logoUrl?.takeIf { it.isNotBlank() } ?: crestResolver.cachedLogo(normalizedId)
         viewModelScope.launch {
             preferencesRepository.setPrimaryTeam(
                 teamId = normalizedId,
                 teamName = normalizedName,
-                teamLogoUrl = logoUrl,
+                teamLogoUrl = effectiveLogoUrl,
             )
             // Automatically ensure the primary club is in the user's followed teams list.
             val alreadyFollowed = userLibraryRepository
@@ -349,7 +472,7 @@ class MyTeamViewModel(
                     type = FavoriteEntity.TYPE_TEAM,
                     entityId = normalizedId,
                     name = normalizedName,
-                    logoUrl = logoUrl,
+                    logoUrl = effectiveLogoUrl,
                 )
             }
         }
@@ -360,12 +483,13 @@ class MyTeamViewModel(
         teamName: String,
         logoUrl: String?,
     ) {
+        val effectiveLogoUrl = logoUrl?.takeIf { it.isNotBlank() } ?: crestResolver.cachedLogo(teamId)
         viewModelScope.launch {
             userLibraryRepository.toggleFavorite(
                 type = FavoriteEntity.TYPE_TEAM,
                 entityId = teamId,
                 name = teamName,
-                logoUrl = logoUrl,
+                logoUrl = effectiveLogoUrl,
             )
         }
     }

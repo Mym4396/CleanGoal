@@ -226,6 +226,7 @@ private fun ImageBlockView(
                 url = block.url,
                 contentDescription = block.caption ?: "文章配图",
                 isGif = block.isGif,
+                placeholderUrl = block.previewUrl,
                 contentScale = if (computedRatio != null) ContentScale.Crop else ContentScale.FillWidth,
                 showDataSaverLabel = true,
                 modifier = Modifier

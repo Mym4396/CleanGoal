@@ -35,6 +35,8 @@ sealed interface ArticleBlock {
         val isGif: Boolean = false,
         val caption: String? = null,
         val galleryIndex: Int = 0,
+        // Lightweight preview from `data-src` shown while [url] loads; null when absent or same as [url].
+        val previewUrl: String? = null,
     ) : ArticleBlock
 
     data class Video(

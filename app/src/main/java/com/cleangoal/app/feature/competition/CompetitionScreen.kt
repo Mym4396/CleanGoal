@@ -42,9 +42,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -52,6 +54,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.cleangoal.app.core.theme.LocalCleanGoalColors
 import com.cleangoal.app.core.theme.tabular
 import com.cleangoal.app.core.ui.CapsuleTabItem
+import com.cleangoal.app.core.ui.LocalAutoHideTopBarOnScroll
+import com.cleangoal.app.core.ui.LocalCurrentDestination
 import com.cleangoal.app.core.ui.LocalFloatingNavBarBottomPadding
 import com.cleangoal.app.core.ui.PureCapsuleTabStrip
 import com.cleangoal.app.core.ui.PureFloatingIconButton
@@ -77,6 +81,18 @@ fun CompetitionScreen(
     val pureColors = LocalCleanGoalColors.current
     val coroutineScope = rememberCoroutineScope()
     var showSeasonMenu by remember { mutableStateOf(false) }
+    val autoHideTopBarEnabled = LocalAutoHideTopBarOnScroll.current
+    val currentDestination = LocalCurrentDestination.current
+    val autoHideEnabledState = rememberUpdatedState(autoHideTopBarEnabled)
+    val topBarScrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior(
+        canScroll = { autoHideEnabledState.value },
+    )
+
+    // Reset to fully visible on first composition, when returning to this tab, or when toggle changes.
+    LaunchedEffect(currentDestination, autoHideTopBarEnabled) {
+        topBarScrollBehavior.state.contentOffset = 0f
+        topBarScrollBehavior.state.heightOffset = 0f
+    }
 
     // Mandatory clearance for FrostedFloatingNavBar when serving top-level 「数据」 tab
     val navBarInsetBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
@@ -182,6 +198,13 @@ fun CompetitionScreen(
         modifier = modifier
             .fillMaxSize()
             .background(colorScheme.background)
+            .then(
+                if (autoHideTopBarEnabled) {
+                    Modifier.nestedScroll(topBarScrollBehavior.nestedScrollConnection)
+                } else {
+                    Modifier
+                }
+            )
             .statusBarsPadding(),
     ) {
         TopAppBar(
@@ -311,6 +334,7 @@ fun CompetitionScreen(
             colors = TopAppBarDefaults.topAppBarColors(
                 containerColor = colorScheme.background,
             ),
+            scrollBehavior = if (autoHideTopBarEnabled) topBarScrollBehavior else null,
         )
 
         // Unified capsule league selector strip (mirrors FrostedFloatingNavBar)

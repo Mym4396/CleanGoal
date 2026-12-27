@@ -55,11 +55,13 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -75,6 +77,8 @@ import com.cleangoal.app.core.theme.tabular
 import com.cleangoal.app.core.ui.CapsuleTabItem
 import com.cleangoal.app.core.ui.EmptyStateView
 import com.cleangoal.app.core.ui.ErrorRetryView
+import com.cleangoal.app.core.ui.LocalAutoHideTopBarOnScroll
+import com.cleangoal.app.core.ui.LocalCurrentDestination
 import com.cleangoal.app.core.ui.LocalFloatingNavBarBottomPadding
 import com.cleangoal.app.core.ui.MatchRowShimmerPlaceholder
 import com.cleangoal.app.core.ui.PureCapsuleTabStrip
@@ -116,6 +120,18 @@ fun MatchesScreen(
     val coroutineScope = rememberCoroutineScope()
     val listStates = remember { mutableStateMapOf<String, LazyListState>() }
     val today = remember { LocalDate.now() }
+    val autoHideTopBarEnabled = LocalAutoHideTopBarOnScroll.current
+    val currentDestination = LocalCurrentDestination.current
+    val autoHideEnabledState = rememberUpdatedState(autoHideTopBarEnabled)
+    val topBarScrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior(
+        canScroll = { autoHideEnabledState.value },
+    )
+
+    // Reset to fully visible on first composition, when returning to this tab, or when toggle changes.
+    LaunchedEffect(currentDestination, autoHideTopBarEnabled) {
+        topBarScrollBehavior.state.contentOffset = 0f
+        topBarScrollBehavior.state.heightOffset = 0f
+    }
 
     DisposableEffect(lifecycleOwner, viewModel) {
         val observer = LifecycleEventObserver { _, event ->
@@ -193,6 +209,13 @@ fun MatchesScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .then(
+                    if (autoHideTopBarEnabled) {
+                        Modifier.nestedScroll(topBarScrollBehavior.nestedScrollConnection)
+                    } else {
+                        Modifier
+                    }
+                )
                 .statusBarsPadding(),
         ) {
             TopAppBar(
@@ -266,6 +289,7 @@ fun MatchesScreen(
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = colorScheme.background,
                 ),
+                scrollBehavior = if (autoHideTopBarEnabled) topBarScrollBehavior else null,
             )
 
             // Unified capsule league selector strip (zero betting / lottery / games)

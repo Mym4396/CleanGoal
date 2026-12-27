@@ -65,6 +65,9 @@ interface FavoriteDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(entity: FavoriteEntity)
 
+    @Query("UPDATE favorites SET logoUrl = :logoUrl WHERE entityKey = :entityKey")
+    suspend fun updateLogoUrl(entityKey: String, logoUrl: String)
+
     @Query("DELETE FROM favorites WHERE entityKey = :entityKey")
     suspend fun deleteByKey(entityKey: String)
 

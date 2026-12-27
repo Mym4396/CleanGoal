@@ -138,6 +138,18 @@ class UserLibraryRepositoryImpl(
         }
     }
 
+    override suspend fun updateFavoriteLogo(
+        type: String,
+        entityId: String,
+        logoUrl: String,
+    ) {
+        val cleanedLogo = logoUrl.trim()
+        if (cleanedLogo.isEmpty()) return
+        withContext(Dispatchers.IO) {
+            favoriteDao.updateLogoUrl(FavoriteEntity.buildKey(type, entityId), cleanedLogo)
+        }
+    }
+
     override fun observeMutedKeywords(): Flow<List<MutedKeywordEntity>> = mutedKeywordDao.observeAll()
 
     override suspend fun addMutedKeyword(keyword: String) {

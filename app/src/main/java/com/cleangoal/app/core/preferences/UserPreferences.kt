@@ -123,6 +123,7 @@ data class UserPreferences(
     val primaryTeamId: String? = null,
     val primaryTeamName: String? = null,
     val primaryTeamLogoUrl: String? = null,
+    val autoHideTopBarOnScroll: Boolean = true,
 ) {
     val hasPrimaryTeam: Boolean
         get() = !primaryTeamId.isNullOrBlank() && !primaryTeamName.isNullOrBlank()

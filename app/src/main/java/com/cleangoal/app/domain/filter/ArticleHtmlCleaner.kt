@@ -272,6 +272,11 @@ class ArticleHtmlCleaner(
             }
         }
         val cleanUrl = sanitizeImageUrl(rawUrl, stripImageWatermark) ?: return
+        // Contract: previewUrl comes only from `data-src` sanitized the same way as `url`.
+        // It is null when `data-src` is missing/blank/blocked or resolves to the same URL as `url`,
+        // so the loading placeholder never issues a duplicate request for the main image itself.
+        val previewUrl = sanitizeImageUrl(img.attr("data-src"), stripImageWatermark)
+            ?.takeIf { it != cleanUrl }
         val width = img.attr("data-width").toIntOrNull() ?: img.attr("width").toIntOrNull()
         val height = img.attr("data-height").toIntOrNull() ?: img.attr("height").toIntOrNull()
         val isGif = cleanUrl.substringBefore('?').endsWith(".gif", ignoreCase = true)
@@ -285,6 +290,7 @@ class ArticleHtmlCleaner(
             isGif = isGif,
             caption = caption ?: img.attr("alt").trim().ifEmpty { null },
             galleryIndex = galleryIndex,
+            previewUrl = previewUrl,
         )
     }
 

@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -48,21 +49,26 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -73,15 +79,21 @@ import com.cleangoal.app.core.theme.LocalListDensity
 import com.cleangoal.app.core.ui.CapsuleTabItem
 import com.cleangoal.app.core.ui.EmptyStateView
 import com.cleangoal.app.core.ui.ErrorRetryView
+import com.cleangoal.app.core.ui.LocalAutoHideTopBarOnScroll
+import com.cleangoal.app.core.ui.LocalCurrentDestination
 import com.cleangoal.app.core.ui.LocalFloatingNavBarBottomPadding
 import com.cleangoal.app.core.ui.PureCapsuleTabStrip
 import com.cleangoal.app.core.ui.CleanGoalBrandLogo
 import com.cleangoal.app.core.ui.PureFloatingIconButton
+import com.cleangoal.app.core.ui.TopBarCollapseMath
 import com.cleangoal.app.core.ui.UiState
+import com.cleangoal.app.core.ui.collapsibleTopBarContainerHeight
 import com.cleangoal.app.domain.model.NewsArticle
 import com.cleangoal.app.domain.model.NewsTab
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
+
+private val NewsTopBarContentHeight = 58.dp
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -95,6 +107,36 @@ fun NewsScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     val floatingBottomPadding = LocalFloatingNavBarBottomPadding.current
     val context = LocalContext.current
+    val autoHideTopBarEnabled = LocalAutoHideTopBarOnScroll.current
+    val currentDestination = LocalCurrentDestination.current
+    val autoHideEnabledState = rememberUpdatedState(autoHideTopBarEnabled)
+    val topBarScrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior(
+        canScroll = { autoHideEnabledState.value },
+    )
+    val density = LocalDensity.current
+    val topBarContentHeightPx = with(density) { NewsTopBarContentHeight.roundToPx().toFloat() }
+    val statusBarTopPx = WindowInsets.statusBars.getTop(density)
+
+    // Custom NewsTopBar is not an M3 TopAppBar, so bind its collapsible (58.dp) limit explicitly.
+    SideEffect {
+        val limit = TopBarCollapseMath.heightOffsetLimitPx(topBarContentHeightPx)
+        if (topBarScrollBehavior.state.heightOffsetLimit != limit) {
+            topBarScrollBehavior.state.heightOffsetLimit = limit
+        }
+        val clamped = TopBarCollapseMath.clampHeightOffset(
+            heightOffsetPx = topBarScrollBehavior.state.heightOffset,
+            heightOffsetLimitPx = limit,
+        )
+        if (topBarScrollBehavior.state.heightOffset != clamped) {
+            topBarScrollBehavior.state.heightOffset = clamped
+        }
+    }
+
+    // Reset to fully visible on first composition, when returning to this tab, or when toggle changes.
+    LaunchedEffect(currentDestination, autoHideTopBarEnabled) {
+        topBarScrollBehavior.state.contentOffset = 0f
+        topBarScrollBehavior.state.heightOffset = 0f
+    }
 
     var actionMenuArticle by remember { mutableStateOf<NewsArticle?>(null) }
     var muteDialogArticle by remember { mutableStateOf<NewsArticle?>(null) }
@@ -106,7 +148,15 @@ fun NewsScreen(
     }
 
     Scaffold(
-        modifier = modifier.fillMaxSize(),
+        modifier = modifier
+            .fillMaxSize()
+            .then(
+                if (autoHideTopBarEnabled) {
+                    Modifier.nestedScroll(topBarScrollBehavior.nestedScrollConnection)
+                } else {
+                    Modifier
+                }
+            ),
         containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         snackbarHost = {
@@ -119,6 +169,8 @@ fun NewsScreen(
             NewsTopBar(
                 onSearchClick = onOpenSearch,
                 onChannelManagerClick = viewModel::openChannelManager,
+                heightOffsetPx = if (autoHideTopBarEnabled) topBarScrollBehavior.state.heightOffset else 0f,
+                statusBarTopPx = statusBarTopPx,
             )
         },
     ) { innerPadding ->
@@ -208,8 +260,15 @@ fun NewsScreen(
 private fun NewsTopBar(
     onSearchClick: () -> Unit,
     onChannelManagerClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    heightOffsetPx: Float = 0f,
+    statusBarTopPx: Int = 0,
 ) {
     Surface(
+        modifier = modifier.collapsibleTopBarContainerHeight(
+            heightOffsetPx = heightOffsetPx,
+            minVisibleHeightPx = statusBarTopPx,
+        ),
         color = MaterialTheme.colorScheme.background,
         tonalElevation = 0.dp,
     ) {
@@ -217,7 +276,7 @@ private fun NewsTopBar(
             modifier = Modifier
                 .fillMaxWidth()
                 .statusBarsPadding()
-                .height(58.dp)
+                .height(NewsTopBarContentHeight)
                 .padding(horizontal = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
