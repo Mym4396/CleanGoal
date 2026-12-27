@@ -192,6 +192,30 @@ class TopBarAutoHidePreferencesAndMathTest {
     }
 
     @Test
+    fun collapsibleHeaderHeight_brandAndCapsuleStripCollapseTogetherDownToStatusBarInset() {
+        val statusBarPx = 72f
+        val brandRowPx = 174f
+        val capsuleStripPx = 138f
+
+        val combined = TopBarCollapseMath.collapsibleHeaderHeightPx(brandRowPx, capsuleStripPx, true)
+        assertEquals(312f, combined, 0.001f)
+        assertEquals(brandRowPx, TopBarCollapseMath.collapsibleHeaderHeightPx(brandRowPx, capsuleStripPx, false), 0.001f)
+
+        val limit = TopBarCollapseMath.heightOffsetLimitPx(combined)
+        val expandedPx = (statusBarPx + combined).toInt()
+        // Fully collapsed container leaves exactly the status-bar inset (no strip sliver, no extra gap).
+        assertEquals(
+            statusBarPx.toInt(),
+            TopBarCollapseMath.visibleContainerHeightIntPx(expandedPx, statusBarPx.toInt(), limit),
+        )
+        // Fully expanded container keeps brand row + strip below the status bar.
+        assertEquals(
+            expandedPx,
+            TopBarCollapseMath.visibleContainerHeightIntPx(expandedPx, statusBarPx.toInt(), 0f),
+        )
+    }
+
+    @Test
     fun visibleContainerHeight_isMonotonicAndBoundedAcrossOffsetSweepAndExtremes() {
         val expandedHeight = 246f
         val minVisibleHeight = 72f

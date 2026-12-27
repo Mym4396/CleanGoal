@@ -24,6 +24,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -63,6 +64,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.snapshots.SnapshotStateMap
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -95,6 +97,9 @@ import kotlinx.coroutines.launch
 
 private val NewsTopBarContentHeight = 58.dp
 
+// PureCapsuleTabPill (34.dp) + vertical contentPadding 6.dp * 2 in NewsScreen's strip.
+private val NewsCapsuleStripHeight = 46.dp
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun NewsScreen(
@@ -115,11 +120,25 @@ fun NewsScreen(
     )
     val density = LocalDensity.current
     val topBarContentHeightPx = with(density) { NewsTopBarContentHeight.roundToPx().toFloat() }
+    val capsuleStripHeightPx = with(density) { NewsCapsuleStripHeight.roundToPx().toFloat() }
     val statusBarTopPx = WindowInsets.statusBars.getTop(density)
 
-    // Custom NewsTopBar is not an M3 TopAppBar, so bind its collapsible (58.dp) limit explicitly.
+    val newsTabs = (uiState.tabsState as? UiState.Success)?.data.orEmpty()
+    val pagerState = rememberPagerState(pageCount = { newsTabs.size.coerceAtLeast(1) })
+    val listStates = remember { mutableStateMapOf<String, LazyListState>() }
+    val scope = rememberCoroutineScope()
+    val capsuleItems = remember(newsTabs) {
+        newsTabs.map { CapsuleTabItem(id = it.id, label = it.label) }
+    }
+    val collapsibleHeightPx = TopBarCollapseMath.collapsibleHeaderHeightPx(
+        brandRowHeightPx = topBarContentHeightPx,
+        capsuleStripHeightPx = capsuleStripHeightPx,
+        showCapsuleStrip = capsuleItems.isNotEmpty(),
+    )
+
+    // Custom NewsTopBar (brand row + channel capsule strip) collapses as one unit below the status bar.
     SideEffect {
-        val limit = TopBarCollapseMath.heightOffsetLimitPx(topBarContentHeightPx)
+        val limit = TopBarCollapseMath.heightOffsetLimitPx(collapsibleHeightPx)
         if (topBarScrollBehavior.state.heightOffsetLimit != limit) {
             topBarScrollBehavior.state.heightOffsetLimit = limit
         }
@@ -166,11 +185,29 @@ fun NewsScreen(
             )
         },
         topBar = {
+            val selectedIndex = pagerState.currentPage.coerceIn(0, (newsTabs.size - 1).coerceAtLeast(0))
             NewsTopBar(
                 onSearchClick = onOpenSearch,
                 onChannelManagerClick = viewModel::openChannelManager,
                 heightOffsetPx = if (autoHideTopBarEnabled) topBarScrollBehavior.state.heightOffset else 0f,
                 statusBarTopPx = statusBarTopPx,
+                capsuleItems = capsuleItems,
+                selectedCapsuleIndex = selectedIndex,
+                onSelectCapsule = { index ->
+                    val tab = newsTabs.getOrNull(index) ?: return@NewsTopBar
+                    scope.launch {
+                        if (index == selectedIndex) {
+                            val listState = listStates[tab.id]
+                            if (listState != null && listState.firstVisibleItemIndex > 0) {
+                                listState.animateScrollToItem(0)
+                            } else {
+                                viewModel.refreshTab(tab)
+                            }
+                        } else {
+                            pagerState.animateScrollToPage(index)
+                        }
+                    }
+                },
             )
         },
     ) { innerPadding ->
@@ -203,6 +240,8 @@ fun NewsScreen(
                     NewsTabsPagerContent(
                         tabs = tabsState.data,
                         tabFeeds = uiState.tabFeeds,
+                        pagerState = pagerState,
+                        listStates = listStates,
                         onTabVisible = viewModel::ensureTabLoaded,
                         onRefreshTab = viewModel::refreshTab,
                         onRetryTab = viewModel::retryTab,
@@ -263,6 +302,9 @@ private fun NewsTopBar(
     modifier: Modifier = Modifier,
     heightOffsetPx: Float = 0f,
     statusBarTopPx: Int = 0,
+    capsuleItems: List<CapsuleTabItem> = emptyList(),
+    selectedCapsuleIndex: Int = 0,
+    onSelectCapsule: (Int) -> Unit = {},
 ) {
     Surface(
         modifier = modifier.collapsibleTopBarContainerHeight(
@@ -272,63 +314,75 @@ private fun NewsTopBar(
         color = MaterialTheme.colorScheme.background,
         tonalElevation = 0.dp,
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .statusBarsPadding()
-                .height(NewsTopBarContentHeight)
-                .padding(horizontal = 16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
             Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .statusBarsPadding()
+                    .height(NewsTopBarContentHeight)
+                    .padding(horizontal = 16.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(9.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                CleanGoalBrandLogo(size = 28.dp)
-                Text(
-                    text = "净球",
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-                Surface(
-                    shape = RoundedCornerShape(999.dp),
-                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.72f),
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(9.dp),
                 ) {
+                    CleanGoalBrandLogo(size = 28.dp)
                     Text(
-                        text = "CleanGoal",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                        text = "净球",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.72f),
+                    ) {
+                        Text(
+                            text = "CleanGoal",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                        )
+                    }
+                }
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    PureFloatingIconButton(
+                        onClick = onSearchClick,
+                        contentDescription = "搜索资讯、球队、球员",
+                        icon = Icons.Rounded.Search,
+                    )
+                    PureFloatingIconButton(
+                        onClick = onChannelManagerClick,
+                        contentDescription = "频道管理",
+                        icon = Icons.Rounded.Tune,
                     )
                 }
             }
 
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                PureFloatingIconButton(
-                    onClick = onSearchClick,
-                    contentDescription = "搜索资讯、球队、球员",
-                    icon = Icons.Rounded.Search,
-                )
-                PureFloatingIconButton(
-                    onClick = onChannelManagerClick,
-                    contentDescription = "频道管理",
-                    icon = Icons.Rounded.Tune,
+            if (capsuleItems.isNotEmpty()) {
+                PureCapsuleTabStrip(
+                    items = capsuleItems,
+                    selectedIndex = selectedCapsuleIndex,
+                    onSelect = onSelectCapsule,
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
                 )
             }
         }
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun NewsTabsPagerContent(
     tabs: List<NewsTab>,
     tabFeeds: Map<String, TabFeedState>,
+    pagerState: PagerState,
+    listStates: SnapshotStateMap<String, LazyListState>,
     onTabVisible: (NewsTab) -> Unit,
     onRefreshTab: (NewsTab) -> Unit,
     onRetryTab: (NewsTab) -> Unit,
@@ -336,65 +390,31 @@ private fun NewsTabsPagerContent(
     onOpenArticle: (String) -> Unit,
     onArticleLongClick: (NewsArticle) -> Unit,
 ) {
-    val scope = rememberCoroutineScope()
-    val pagerState = rememberPagerState(pageCount = { tabs.size })
-    val listStates = remember { mutableStateMapOf<String, LazyListState>() }
-
     LaunchedEffect(tabs, pagerState.currentPage) {
         val safeIdx = pagerState.currentPage.coerceIn(0, tabs.lastIndex)
         tabs.getOrNull(safeIdx)?.let(onTabVisible)
     }
 
-    val capsuleItems = remember(tabs) {
-        tabs.map { CapsuleTabItem(id = it.id, label = it.label) }
-    }
+    HorizontalPager(
+        state = pagerState,
+        beyondViewportPageCount = 1,
+        key = { index -> tabs.getOrNull(index)?.id ?: index },
+        modifier = Modifier.fillMaxSize(),
+    ) { pageIndex ->
+        val tab = tabs.getOrNull(pageIndex) ?: return@HorizontalPager
+        val feedState = tabFeeds[tab.id] ?: TabFeedState(tab = tab)
+        val listState = listStates.getOrPut(tab.id) { LazyListState() }
 
-    Column(modifier = Modifier.fillMaxSize()) {
-        val selectedIndex = pagerState.currentPage.coerceIn(0, (tabs.size - 1).coerceAtLeast(0))
-
-        PureCapsuleTabStrip(
-            items = capsuleItems,
-            selectedIndex = selectedIndex,
-            onSelect = { index ->
-                val tab = tabs.getOrNull(index) ?: return@PureCapsuleTabStrip
-                val isSelected = index == selectedIndex
-                scope.launch {
-                    if (isSelected) {
-                        val listState = listStates[tab.id]
-                        if (listState != null && listState.firstVisibleItemIndex > 0) {
-                            listState.animateScrollToItem(0)
-                        } else {
-                            onRefreshTab(tab)
-                        }
-                    } else {
-                        pagerState.animateScrollToPage(index)
-                    }
-                }
-            },
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
+        NewsTabFeedPage(
+            tab = tab,
+            feedState = feedState,
+            listState = listState,
+            onRefresh = { onRefreshTab(tab) },
+            onRetry = { onRetryTab(tab) },
+            onLoadMore = { onLoadMore(tab) },
+            onOpenArticle = onOpenArticle,
+            onArticleLongClick = onArticleLongClick,
         )
-
-        HorizontalPager(
-            state = pagerState,
-            beyondViewportPageCount = 1,
-            key = { index -> tabs.getOrNull(index)?.id ?: index },
-            modifier = Modifier.fillMaxSize(),
-        ) { pageIndex ->
-            val tab = tabs.getOrNull(pageIndex) ?: return@HorizontalPager
-            val feedState = tabFeeds[tab.id] ?: TabFeedState(tab = tab)
-            val listState = listStates.getOrPut(tab.id) { LazyListState() }
-
-            NewsTabFeedPage(
-                tab = tab,
-                feedState = feedState,
-                listState = listState,
-                onRefresh = { onRefreshTab(tab) },
-                onRetry = { onRetryTab(tab) },
-                onLoadMore = { onLoadMore(tab) },
-                onOpenArticle = onOpenArticle,
-                onArticleLongClick = onArticleLongClick,
-            )
-        }
     }
 }
 

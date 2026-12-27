@@ -17,6 +17,18 @@ object TopBarCollapseMath {
         -collapsibleHeightPx.coerceAtLeast(0f)
 
     /**
+     * Total collapsible height below the status-bar inset when the brand row and channel capsule
+     * strip collapse together; the status-bar inset itself stays pinned above them.
+     */
+    fun collapsibleHeaderHeightPx(
+        brandRowHeightPx: Float,
+        capsuleStripHeightPx: Float,
+        showCapsuleStrip: Boolean,
+    ): Float =
+        brandRowHeightPx.coerceAtLeast(0f) +
+            if (showCapsuleStrip) capsuleStripHeightPx.coerceAtLeast(0f) else 0f
+
+    /**
      * Coerces [heightOffsetPx] into `[heightOffsetLimitPx, 0]`.
      * Non-positive limits are guarded so `min <= max` always holds.
      */

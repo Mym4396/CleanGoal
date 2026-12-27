@@ -173,6 +173,43 @@ class UpdateCheckerTest {
     }
 
     @Test
+    fun fetchLatestRelease_parsesApkAndSha256AssetsAndLeavesMissingAssetsNull() = runTest {
+        val jsonWithAssets = releaseJson(tagName = "v1.0.4").trim().removeSuffix("}") + """,
+          "assets": [
+            {
+              "name": "Source.zip",
+              "browser_download_url": "https://example.invalid/download/Source.zip",
+              "size": 1000
+            },
+            {
+              "name": "SHA256SUMS-v1.0.4.txt",
+              "browser_download_url": "https://example.invalid/download/SHA256SUMS-v1.0.4.txt",
+              "size": 87
+            },
+            {
+              "name": "CleanGoal-v1.0.4.apk",
+              "browser_download_url": "https://example.invalid/download/CleanGoal-v1.0.4.apk",
+              "size": 5011628
+            }
+          ]
+        }
+        """.trimIndent()
+        server.enqueue(MockResponse().setResponseCode(200).setBody(jsonWithAssets))
+        server.enqueue(MockResponse().setResponseCode(200).setBody(releaseJson(tagName = "v1.0.3")))
+
+        val releaseWithAssets = createChecker().fetchLatestRelease().getOrThrow()
+        assertEquals("https://example.invalid/download/CleanGoal-v1.0.4.apk", releaseWithAssets.apkDownloadUrl)
+        assertEquals("CleanGoal-v1.0.4.apk", releaseWithAssets.apkFileName)
+        assertEquals(5011628L, releaseWithAssets.apkSizeBytes)
+        assertEquals("https://example.invalid/download/SHA256SUMS-v1.0.4.txt", releaseWithAssets.sha256SumsUrl)
+
+        val releaseWithoutAssets = createChecker().fetchLatestRelease().getOrThrow()
+        assertEquals(null, releaseWithoutAssets.apkDownloadUrl)
+        assertEquals(null, releaseWithoutAssets.sha256SumsUrl)
+        assertEquals(0L, releaseWithoutAssets.apkSizeBytes)
+    }
+
+    @Test
     fun check_missingTagNameInJson_returnsFailureResult() = runTest {
         server.enqueue(
             MockResponse()
