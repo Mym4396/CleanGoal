@@ -60,7 +60,6 @@ import com.cleangoal.app.core.theme.tabular
 import com.cleangoal.app.core.ui.LocalFloatingNavBarBottomPadding
 import com.cleangoal.app.core.ui.CleanGoalBrandLogo
 import com.cleangoal.app.core.ui.SafeAsyncImage
-import com.cleangoal.app.core.update.UpdateCheckRow
 
 @Composable
 fun MineScreen(
@@ -137,7 +136,7 @@ fun MineScreen(
                     icon = Icons.Rounded.History,
                     title = "浏览历史",
                     subtitle = "最近阅读记录，仅保存在本机",
-                    badgeText = state.historyCount.takeIf { it > 0 }?.toString(),
+                    badgeText = null,
                     onClick = onOpenHistory,
                 )
                 HorizontalDivider(
@@ -171,11 +170,6 @@ fun MineScreen(
                     badgeText = null,
                     onClick = onOpenSettings,
                 )
-                HorizontalDivider(
-                    color = colorScheme.outlineVariant,
-                    modifier = Modifier.padding(start = 56.dp),
-                )
-                UpdateCheckRow()
                 HorizontalDivider(
                     color = colorScheme.outlineVariant,
                     modifier = Modifier.padding(start = 56.dp),
