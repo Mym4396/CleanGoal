@@ -119,6 +119,7 @@ import com.cleangoal.app.domain.filter.IdNormalizer
 import com.cleangoal.app.domain.model.ArticleDetail
 import com.cleangoal.app.domain.model.EntityTag
 import com.cleangoal.app.feature.news.NewsArticleCard
+import com.cleangoal.app.feature.news.formatCompactCount
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
@@ -168,9 +169,6 @@ fun ArticleDetailScreen(
         animationSpec = CleanGoalMotion.SpatialFastFloat,
         label = "article_mini_bar_hide",
     )
-    val loadedCommentCount = (uiState.commentSection.activeCommentsState as? UiState.Success)
-        ?.data?.comments?.size
-
     // Whenever an article detail is loaded or swapped, ensure scroll-hide state starts revealed.
     LaunchedEffect(detail?.id) {
         if (detail != null) {
@@ -481,7 +479,7 @@ fun ArticleDetailScreen(
                     // Mini frosted floating reading action bar matching FrostedFloatingNavBar.
                     if (ReadingBarVisuals.isBarMounted(readingBarHideProgress)) {
                         MiniFrostedReadingBar(
-                            commentCount = loadedCommentCount,
+                            commentCount = uiState.commentSection.totalCommentCount,
                             isBookmarked = uiState.isBookmarked,
                             hazeState = readingHazeState,
                             onJumpToComments = {
@@ -520,8 +518,9 @@ fun ArticleDetailScreen(
         CommentRepliesSheet(
             sheetState = repliesSheet,
             onDismiss = viewModel::dismissReplies,
-            onRetry = { viewModel.openReplies(repliesSheet.rootComment) },
+            onRetry = viewModel::retryReplies,
             onLoadMore = viewModel::loadMoreReplies,
+            onSelectSort = viewModel::selectReplySort,
             onOpenImages = { images, idx ->
                 galleryState = GalleryViewerState(images = images, initialIndex = idx)
             },
@@ -619,7 +618,7 @@ private fun MiniFrostedReadingBar(
         ) {
             MiniReadingActionButton(
                 icon = Icons.Outlined.ChatBubbleOutline,
-                label = if (commentCount != null && commentCount > 0) "$commentCount" else "评论",
+                label = if (commentCount != null && commentCount > 0) formatCompactCount(commentCount) else "评论",
                 isActive = false,
                 onClick = onJumpToComments,
                 modifier = Modifier.weight(1f),

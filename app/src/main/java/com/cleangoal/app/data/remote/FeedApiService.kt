@@ -37,15 +37,14 @@ interface FeedApiService {
     @GET("v2/article/relative/{articleId}")
     suspend fun getRelatedArticles(@Path("articleId") articleId: String): RelativeArticlesResponseDto
 
+    // `/hot` only returns a 3-item preview with no next page; full lists come from `/comment?sort=...`.
     @GET("v2/article/{articleId}/comment")
     suspend fun getArticleComments(
         @Path("articleId") articleId: String,
         @Query("size") size: Int = 20,
+        @Query("sort") sort: String = "down",
         @Query("platform") platform: String = "web",
     ): CommentsResponseDto
-
-    @GET("v2/article/{articleId}/hot")
-    suspend fun getHotComments(@Path("articleId") articleId: String): CommentsResponseDto
 
     @GET
     suspend fun getCommentsByUrl(@Url url: String): CommentsResponseDto
@@ -53,6 +52,7 @@ interface FeedApiService {
     @GET("v2/comment/{commentId}")
     suspend fun getCommentReplies(
         @Path("commentId") commentId: String,
+        @Query("sort") sort: String = "up",
         @Query("platform") platform: String = "web",
     ): CommentRepliesResponseDto
 

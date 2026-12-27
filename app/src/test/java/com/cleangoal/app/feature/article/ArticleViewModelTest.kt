@@ -253,6 +253,113 @@ class ArticleViewModelTest {
     }
 
     @Test
+    fun commentTotal_prefersServerTotalOverLoadedSizeAndKeepsCachedHint() = runTest(testDispatcher) {
+        val hotPage2Url = "https://example.invalid/v2/article/9001/comment?sort=hot&pn=2"
+        fakeNewsRepository.cachedArticles = listOf(
+            NewsArticle(id = "9001", title = sampleArticle.title, commentsCount = 5750),
+        )
+        fakeNewsRepository.hotCommentsPages[null] = Result.success(
+            CommentPage(
+                comments = listOf(hotComment, hotComment.copy(id = "h2")),
+                nextPageUrl = hotPage2Url,
+                totalCount = 5750,
+            ),
+        )
+        fakeNewsRepository.hotCommentsPages[hotPage2Url] = Result.success(
+            CommentPage(
+                comments = listOf(hotComment.copy(id = "h3")),
+                nextPageUrl = null,
+                totalCount = null,
+            ),
+        )
+
+        val vm = createViewModel()
+        vm.uiState.test {
+            advanceUntilIdle()
+            val firstState = expectMostRecentItem()
+            assertEquals(5750, firstState.commentSection.totalCommentCount)
+            assertEquals(
+                2,
+                ((firstState.commentSection.hotComments as UiState.Success).data.comments.size),
+            )
+
+            vm.loadMoreComments()
+            advanceUntilIdle()
+            val afterMore = expectMostRecentItem()
+            assertEquals(5750, afterMore.commentSection.totalCommentCount)
+            assertEquals(3, ((afterMore.commentSection.hotComments as UiState.Success).data.comments.size))
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun commentTotal_updatesFromServerWhenCachedHintWasHigherOrLower() = runTest(testDispatcher) {
+        fakeNewsRepository.cachedArticles = listOf(
+            NewsArticle(id = "9001", title = sampleArticle.title, commentsCount = 500),
+        )
+        fakeNewsRepository.hotCommentsPages[null] = Result.success(
+            CommentPage(comments = listOf(hotComment), nextPageUrl = null, totalCount = 5321),
+        )
+
+        val vm = createViewModel()
+        vm.uiState.test {
+            advanceUntilIdle()
+            assertEquals(5321, expectMostRecentItem().commentSection.totalCommentCount)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun selectReplySort_switchesSortReloadsAndRetryKeepsSort() = runTest(testDispatcher) {
+        fun pageWith(replyId: String, total: Int) = Result.success(
+            CommentRepliesPage(
+                parentComment = hotComment,
+                totalReplies = total,
+                replies = listOf(hotComment.copy(id = replyId)),
+                nextPageUrl = null,
+            ),
+        )
+        fakeNewsRepository.repliesBySort[Triple("c1", null, "up")] = pageWith("r_up", 47)
+        fakeNewsRepository.repliesBySort[Triple("c1", null, "hot")] = pageWith("r_hot", 47)
+        fakeNewsRepository.repliesBySort[Triple("c1", null, "down")] = pageWith("r_down", 47)
+
+        val vm = createViewModel()
+        vm.uiState.test {
+            advanceUntilIdle()
+            vm.openReplies(hotComment)
+            advanceUntilIdle()
+            val defaultSheet = expectMostRecentItem().activeRepliesSheet!!
+            assertEquals(ReplySortMode.DEFAULT, defaultSheet.sortMode)
+            assertEquals(listOf("r_up"), (defaultSheet.repliesState as UiState.Success).data.replies.map { it.id })
+
+            vm.selectReplySort(ReplySortMode.HOTTEST)
+            advanceUntilIdle()
+            val hotSheet = expectMostRecentItem().activeRepliesSheet!!
+            assertEquals(ReplySortMode.HOTTEST, hotSheet.sortMode)
+            assertEquals(listOf("r_hot"), (hotSheet.repliesState as UiState.Success).data.replies.map { it.id })
+
+            val callsBeforeRetry = fakeNewsRepository.replySortRequests.size
+            vm.retryReplies()
+            advanceUntilIdle()
+            assertEquals(callsBeforeRetry + 1, fakeNewsRepository.replySortRequests.size)
+            assertEquals("hot", fakeNewsRepository.replySortRequests.last())
+
+            // Selecting the already-active sort is a no-op.
+            vm.selectReplySort(ReplySortMode.HOTTEST)
+            advanceUntilIdle()
+            assertEquals(callsBeforeRetry + 1, fakeNewsRepository.replySortRequests.size)
+
+            vm.selectReplySort(ReplySortMode.LATEST)
+            advanceUntilIdle()
+            val latestSheet = expectMostRecentItem().activeRepliesSheet!!
+            assertEquals(ReplySortMode.LATEST, latestSheet.sortMode)
+            assertEquals(listOf("r_down"), (latestSheet.repliesState as UiState.Success).data.replies.map { it.id })
+            assertEquals("down", fakeNewsRepository.replySortRequests.last())
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
     fun updateFontScale_clampsWithinValidBounds() = runTest(testDispatcher) {
         val vm = createViewModel()
         vm.uiState.test {
@@ -301,13 +408,22 @@ class ArticleViewModelTest {
             }
         }
 
+        val repliesBySort: MutableMap<Triple<String, String?, String>, Result<CommentRepliesPage>> = mutableMapOf()
+        val replySortRequests = mutableListOf<String>()
+        var cachedArticles: List<NewsArticle> = emptyList()
+
         override suspend fun getCommentReplies(
             commentId: String,
             nextPageUrl: String?,
-        ): Result<CommentRepliesPage> =
-            repliesPages[commentId to nextPageUrl] ?: Result.failure(IllegalStateException("Missing fake"))
+            sort: String,
+        ): Result<CommentRepliesPage> {
+            replySortRequests += sort
+            return repliesBySort[Triple(commentId, nextPageUrl, sort)]
+                ?: repliesPages[commentId to nextPageUrl]
+                ?: Result.failure(IllegalStateException("Missing fake"))
+        }
 
-        override fun getCachedRecentArticles(): List<NewsArticle> = emptyList()
+        override fun getCachedRecentArticles(): List<NewsArticle> = cachedArticles
     }
 
     private class FakeArticleLibraryRepository : UserLibraryRepository {

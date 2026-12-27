@@ -90,7 +90,9 @@ fun LazyListScope.commentsSectionItems(
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 Text(
-                    text = "评论区",
+                    text = commentSection.totalCommentCount?.takeIf { it > 0 }
+                        ?.let { "评论区 ${formatCompactCount(it)}" }
+                        ?: "评论区",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface,

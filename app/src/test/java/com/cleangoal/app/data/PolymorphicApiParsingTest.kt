@@ -129,10 +129,10 @@ class PolymorphicApiParsingTest {
                         """{"errCode":0,"data":[]}"""
                     path.startsWith("/v3/archive/app/tabs/getlists") ->
                         SampleFixtures.load("news_feed_tab1.json")
+                    path.startsWith("/v2/article/10001/comment") && path.contains("sort=hot") ->
+                        SampleFixtures.load("article_comments_hot.json")
                     path.startsWith("/v2/article/10001/comment") ->
                         SampleFixtures.load("article_comments.json")
-                    path.startsWith("/v2/article/10001/hot") ->
-                        SampleFixtures.load("article_comments_hot.json")
                     path.startsWith("/v2/comment/5001") ->
                         SampleFixtures.load("comment_replies.json")
                     path.startsWith("/v2/config/data_menu") ->
@@ -250,6 +250,7 @@ class PolymorphicApiParsingTest {
     fun commentsAndReplies_joinNormalizedUserListCorrectly() = runTest {
         val latest = newsRepo.getArticleComments("10001", hot = false).getOrThrow()
         assertEquals(2, latest.comments.size)
+        assertEquals(2, latest.totalCount)
         assertNotNull(latest.nextPageUrl)
         assertEquals("球迷甲", latest.comments[0].username)
         assertEquals(2, latest.comments[0].attachmentImageUrls.size)
@@ -258,6 +259,7 @@ class PolymorphicApiParsingTest {
 
         val hot = newsRepo.getArticleComments("10001", hot = true).getOrThrow()
         assertEquals(1, hot.comments.size)
+        assertEquals(1, hot.totalCount)
         assertEquals("球迷甲", hot.comments.first().username)
         assertEquals(42, hot.comments.first().upCount)
         assertTrue(hot.comments.first().isGodComment)

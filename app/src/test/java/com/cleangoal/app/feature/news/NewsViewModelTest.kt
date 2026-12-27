@@ -275,6 +275,7 @@ class NewsViewModelTest {
         override suspend fun getCommentReplies(
             commentId: String,
             nextPageUrl: String?,
+            sort: String,
         ): Result<CommentRepliesPage> = Result.failure(UnsupportedOperationException())
 
         override fun getCachedRecentArticles(): List<NewsArticle> = emptyList()

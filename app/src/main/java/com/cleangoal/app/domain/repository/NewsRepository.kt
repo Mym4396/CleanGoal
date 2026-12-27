@@ -20,6 +20,7 @@ interface NewsRepository {
     suspend fun getCommentReplies(
         commentId: String,
         nextPageUrl: String? = null,
+        sort: String = "up",
     ): Result<CommentRepliesPage>
     fun getCachedRecentArticles(): List<NewsArticle>
 }

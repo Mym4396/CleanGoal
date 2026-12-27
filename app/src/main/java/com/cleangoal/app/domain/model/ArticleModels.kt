@@ -85,6 +85,7 @@ data class Comment(
 data class CommentPage(
     val comments: List<Comment>,
     val nextPageUrl: String? = null,
+    val totalCount: Int? = null,
 )
 
 data class CommentRepliesPage(

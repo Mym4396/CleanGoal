@@ -31,10 +31,18 @@ enum class CommentSortMode(val label: String) {
     LATEST("最新评论"),
 }
 
+// Matches the server's reply sort keys: `up` = 默认排序, `down` = 查看最新, `hot` = 查看最热.
+enum class ReplySortMode(val apiValue: String, val label: String) {
+    DEFAULT("up", "默认"),
+    LATEST("down", "最新"),
+    HOTTEST("hot", "最热"),
+}
+
 data class CommentSectionState(
     val sortMode: CommentSortMode = CommentSortMode.HOT,
     val hotComments: UiState<CommentPage> = UiState.Loading,
     val latestComments: UiState<CommentPage> = UiState.Loading,
+    val totalCommentCount: Int? = null,
     val isLoadingMoreHot: Boolean = false,
     val isLoadingMoreLatest: Boolean = false,
     val loadMoreError: String? = null,
@@ -55,6 +63,7 @@ data class CommentSectionState(
 data class RepliesSheetState(
     val rootComment: Comment,
     val repliesState: UiState<CommentRepliesPage> = UiState.Loading,
+    val sortMode: ReplySortMode = ReplySortMode.DEFAULT,
     val isLoadingMore: Boolean = false,
     val loadMoreError: String? = null,
 )
@@ -142,6 +151,16 @@ class ArticleViewModel(
     )
 
     init {
+        // Show the feed card's comment count immediately while the first comment page is in flight.
+        val cachedTotal = newsRepository.getCachedRecentArticles()
+            .firstOrNull { it.id == articleId }
+            ?.commentsCount
+            ?.takeIf { it > 0 }
+        if (cachedTotal != null) {
+            internalState.update { state ->
+                state.copy(commentSection = state.commentSection.copy(totalCommentCount = cachedTotal))
+            }
+        }
         loadAll()
     }
 
@@ -253,11 +272,12 @@ class ArticleViewModel(
                     }
                     internalState.update { state ->
                         val section = state.commentSection
+                        val resolvedTotal = page.totalCount ?: section.totalCommentCount
                         state.copy(
                             commentSection = if (hot) {
-                                section.copy(hotComments = resolved)
+                                section.copy(hotComments = resolved, totalCommentCount = resolvedTotal)
                             } else {
-                                section.copy(latestComments = resolved)
+                                section.copy(latestComments = resolved, totalCommentCount = resolvedTotal)
                             },
                         )
                     }
@@ -319,17 +339,21 @@ class ArticleViewModel(
                         val updatedPage = CommentPage(
                             comments = merged,
                             nextPageUrl = nextPage.nextPageUrl?.takeIf { it != nextUrl },
+                            totalCount = nextPage.totalCount ?: existingPage.totalCount,
                         )
+                        val resolvedTotal = nextPage.totalCount ?: cs.totalCommentCount
                         state.copy(
                             commentSection = if (isHot) {
                                 cs.copy(
                                     hotComments = UiState.Success(updatedPage),
+                                    totalCommentCount = resolvedTotal,
                                     isLoadingMoreHot = false,
                                     loadMoreError = null,
                                 )
                             } else {
                                 cs.copy(
                                     latestComments = UiState.Success(updatedPage),
+                                    totalCommentCount = resolvedTotal,
                                     isLoadingMoreLatest = false,
                                     loadMoreError = null,
                                 )
@@ -361,22 +385,42 @@ class ArticleViewModel(
     }
 
     fun openReplies(comment: Comment) {
+        loadReplies(comment, ReplySortMode.DEFAULT)
+    }
+
+    fun selectReplySort(mode: ReplySortMode) {
+        val current = internalState.value.activeRepliesSheet ?: return
+        if (current.sortMode == mode) return
+        loadReplies(current.rootComment, mode)
+    }
+
+    fun retryReplies() {
+        val current = internalState.value.activeRepliesSheet ?: return
+        loadReplies(current.rootComment, current.sortMode)
+    }
+
+    private fun loadReplies(comment: Comment, sort: ReplySortMode) {
         repliesJob?.cancel()
         internalState.update {
             it.copy(
                 activeRepliesSheet = RepliesSheetState(
                     rootComment = comment,
                     repliesState = UiState.Loading,
+                    sortMode = sort,
                 ),
             )
         }
         repliesJob = viewModelScope.launch {
-            val result = newsRepository.getCommentReplies(commentId = comment.id, nextPageUrl = null)
+            val result = newsRepository.getCommentReplies(
+                commentId = comment.id,
+                nextPageUrl = null,
+                sort = sort.apiValue,
+            )
             result.fold(
                 onSuccess = { page ->
                     internalState.update { state ->
                         val currentSheet = state.activeRepliesSheet ?: return@update state
-                        if (currentSheet.rootComment.id != comment.id) return@update state
+                        if (currentSheet.rootComment.id != comment.id || currentSheet.sortMode != sort) return@update state
                         state.copy(
                             activeRepliesSheet = currentSheet.copy(
                                 repliesState = UiState.Success(
@@ -392,7 +436,7 @@ class ArticleViewModel(
                     if (throwable is CancellationException) throw throwable
                     internalState.update { state ->
                         val currentSheet = state.activeRepliesSheet ?: return@update state
-                        if (currentSheet.rootComment.id != comment.id) return@update state
+                        if (currentSheet.rootComment.id != comment.id || currentSheet.sortMode != sort) return@update state
                         state.copy(
                             activeRepliesSheet = currentSheet.copy(
                                 repliesState = UiState.Error(
@@ -413,20 +457,25 @@ class ArticleViewModel(
         val currentPage = (sheet.repliesState as? UiState.Success)?.data ?: return
         val nextUrl = currentPage.nextPageUrl ?: return
         if (sheet.isLoadingMore) return
+        val requestSort = sheet.sortMode
+        val requestRootId = sheet.rootComment.id
 
         viewModelScope.launch {
             internalState.update { state ->
                 val currentSheet = state.activeRepliesSheet ?: return@update state
+                if (currentSheet.rootComment.id != requestRootId || currentSheet.sortMode != requestSort) return@update state
                 state.copy(activeRepliesSheet = currentSheet.copy(isLoadingMore = true, loadMoreError = null))
             }
             val result = newsRepository.getCommentReplies(
-                commentId = sheet.rootComment.id,
+                commentId = requestRootId,
                 nextPageUrl = nextUrl,
+                sort = requestSort.apiValue,
             )
             result.fold(
                 onSuccess = { nextPage ->
                     internalState.update { state ->
                         val currentSheet = state.activeRepliesSheet ?: return@update state
+                        if (currentSheet.rootComment.id != requestRootId || currentSheet.sortMode != requestSort) return@update state
                         val existing = (currentSheet.repliesState as? UiState.Success)?.data ?: return@update state
                         val existingIds = existing.replies.mapTo(HashSet()) { it.id }
                         val merged = existing.replies + nextPage.replies.filter { it.id !in existingIds }
@@ -448,6 +497,7 @@ class ArticleViewModel(
                     if (throwable is CancellationException) throw throwable
                     internalState.update { state ->
                         val currentSheet = state.activeRepliesSheet ?: return@update state
+                        if (currentSheet.rootComment.id != requestRootId || currentSheet.sortMode != requestSort) return@update state
                         state.copy(
                             activeRepliesSheet = currentSheet.copy(
                                 isLoadingMore = false,

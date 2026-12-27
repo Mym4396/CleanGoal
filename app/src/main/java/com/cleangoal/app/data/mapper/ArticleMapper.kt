@@ -216,6 +216,7 @@ object ArticleMapper {
         return CommentPage(
             comments = comments,
             nextPageUrl = data.next?.trim()?.takeIf { it.isNotEmpty() },
+            totalCount = data.commentTotal.asIntOrNull(),
         )
     }
 

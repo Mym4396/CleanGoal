@@ -55,6 +55,7 @@ data class CommentsDataDto(
     val next: String? = null,
     @SerialName("comment_list") val commentList: List<CommentDto> = emptyList(),
     @SerialName("user_list") val userList: List<CommentUserDto> = emptyList(),
+    @SerialName("comment_total") val commentTotal: JsonPrimitive? = null,
 )
 
 @Serializable

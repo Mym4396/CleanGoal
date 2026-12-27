@@ -135,8 +135,8 @@ class NewsRepositoryImpl(
         suspendRunCatching {
             val dto = when {
                 !nextPageUrl.isNullOrBlank() -> feedApi.getCommentsByUrl(com.cleangoal.app.data.remote.CommentRequestUrls.withWebPlatform(nextPageUrl.trim()))
-                hot -> feedApi.getHotComments(articleId.trim())
-                else -> feedApi.getArticleComments(articleId.trim())
+                hot -> feedApi.getArticleComments(articleId.trim(), size = 20, sort = "hot", platform = "web")
+                else -> feedApi.getArticleComments(articleId.trim(), size = 20, sort = "down", platform = "web")
             }
             ArticleMapper.mapCommentPage(dto, json)
         }
@@ -145,12 +145,13 @@ class NewsRepositoryImpl(
     override suspend fun getCommentReplies(
         commentId: String,
         nextPageUrl: String?,
+        sort: String,
     ): Result<CommentRepliesPage> = withContext(Dispatchers.IO) {
         suspendRunCatching {
             val dto = if (!nextPageUrl.isNullOrBlank()) {
                 feedApi.getCommentRepliesByUrl(com.cleangoal.app.data.remote.CommentRequestUrls.withWebPlatform(nextPageUrl.trim()))
             } else {
-                feedApi.getCommentReplies(commentId.trim())
+                feedApi.getCommentReplies(commentId.trim(), sort = sort, platform = "web")
             }
             ArticleMapper.mapCommentRepliesPage(dto, json)
         }
