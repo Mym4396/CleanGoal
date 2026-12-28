@@ -4,6 +4,7 @@ import android.content.Context
 import coil.ImageLoader
 import com.cleangoal.app.BuildConfig
 import com.cleangoal.app.core.database.CleanGoalDatabase
+import com.cleangoal.app.core.network.DataSourceRoutingInterceptor
 import com.cleangoal.app.core.network.NetworkFactory
 import com.cleangoal.app.core.preferences.UserPreferencesRepository
 import kotlinx.serialization.json.Json
@@ -25,6 +26,7 @@ class CoreContainer(
         NetworkFactory.createOkHttpClient(
             cacheDir = appContext.cacheDir,
             isDebug = BuildConfig.DEBUG,
+            extraInterceptors = listOf(DataSourceRoutingInterceptor()),
         )
     }
 

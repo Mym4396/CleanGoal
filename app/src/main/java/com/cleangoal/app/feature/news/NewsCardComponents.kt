@@ -609,7 +609,7 @@ fun PaginationFooter(
             }
             !hasMore -> {
                 Text(
-                    text = "— 已显示全部纯净资讯 —",
+                    text = "— 已显示全部内容 —",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
                 )

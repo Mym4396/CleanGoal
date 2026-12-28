@@ -4,17 +4,15 @@ import android.app.Application
 import coil.ImageLoader
 import coil.ImageLoaderFactory
 import com.cleangoal.app.core.di.CoreContainer
+import com.cleangoal.app.core.network.DataSourceConfig
 import com.cleangoal.app.core.network.NetworkFactory
 import com.cleangoal.app.core.preferences.UserPreferences
 import com.cleangoal.app.core.ui.convergeAppIconOnColdStart
-import com.cleangoal.app.core.update.ApkDownloader
 import com.cleangoal.app.core.update.UpdateChecker
 import com.cleangoal.app.core.update.UpdateSessionManager
-import com.cleangoal.app.core.update.cleanupStaleUpdateFiles
 import com.cleangoal.app.data.di.DataContainer
 import java.io.File
 import java.util.concurrent.Executors
-import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
@@ -26,7 +24,7 @@ class CleanGoalApp : Application(), ImageLoaderFactory {
 
     /**
      * First preferences snapshot read synchronously during process start so Compose's initial
-     * frame renders with the exact saved theme instead of flashing a default light skeleton.
+     * frame renders with the exact saved theme and configured data source endpoints.
      */
     lateinit var initialPreferences: UserPreferences
         private set
@@ -35,23 +33,15 @@ class CleanGoalApp : Application(), ImageLoaderFactory {
         DataContainer(coreContainer)
     }
 
-    /** Shared HTTP client for update check + APK download so connection pools are reused. */
+    /** Shared HTTP client for lightweight GitHub Releases metadata checks. */
     val updateHttpClient: OkHttpClient by lazy {
         NetworkFactory.createOkHttpClient()
-            .newBuilder()
-            .connectTimeout(20, TimeUnit.SECONDS)
-            .readTimeout(60, TimeUnit.SECONDS)
-            .build()
     }
 
-    /** Process-lifetime update session so rotation or page navigation never aborts a download. */
+    /** Process-lifetime update check session so rotation never loses the check result. */
     val updateSessionManager: UpdateSessionManager by lazy {
         UpdateSessionManager(
             updateChecker = UpdateChecker(client = updateHttpClient),
-            downloader = ApkDownloader(
-                client = updateHttpClient,
-                destDir = File(filesDir, "updates"),
-            ),
         )
     }
 
@@ -62,15 +52,21 @@ class CleanGoalApp : Application(), ImageLoaderFactory {
             runBlocking { coreContainer.preferencesRepository.preferences.first() }
         }.getOrDefault(UserPreferences())
 
+        // Restore user-configured endpoints before any Activity or ViewModel initiates requests.
+        DataSourceConfig.updateEndpoints(initialPreferences.dataSourceEndpoints)
+
         // Align launcher icon aliases once per cold process start before any Activity is created.
         runCatching { convergeAppIconOnColdStart(applicationContext, initialPreferences.appIconStyle) }
 
-        // Clean up .part leftovers and installers for versions already installed on this device.
-        val updatesDir = File(filesDir, "updates")
-        val installedVersion = BuildConfig.VERSION_NAME
+        // Remove any legacy installer cache left behind by earlier versions (< 1.2.0).
+        val legacyUpdatesDir = File(filesDir, "updates")
         Executors.newSingleThreadExecutor().let { executor ->
             executor.execute {
-                runCatching { cleanupStaleUpdateFiles(updatesDir, installedVersion) }
+                runCatching {
+                    if (legacyUpdatesDir.exists()) {
+                        legacyUpdatesDir.deleteRecursively()
+                    }
+                }
                 executor.shutdown()
             }
         }

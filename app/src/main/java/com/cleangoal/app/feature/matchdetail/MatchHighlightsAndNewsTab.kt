@@ -284,7 +284,7 @@ private fun HighlightVideoPlayerCard(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = summaryText?.takeIf { it.isNotBlank() } ?: "纯净直连 MP4 视频源 · 无片头广告",
+                    text = summaryText?.takeIf { it.isNotBlank() } ?: "视频集锦直连播放",
                     style = MaterialTheme.typography.bodySmall,
                     color = colorScheme.onSurfaceVariant,
                     maxLines = 2,

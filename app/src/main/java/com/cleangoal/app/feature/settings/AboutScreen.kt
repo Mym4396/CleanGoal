@@ -86,7 +86,7 @@ private val ThirdPartyCredits = listOf(
     ),
     OpenSourceCredit(
         name = "Jsoup",
-        description = "安全 HTML 清洗与结构化正文解析，彻底去除广告与脚本",
+        description = "安全 HTML 清洗与结构化正文排版解析",
         license = "MIT",
     ),
     OpenSourceCredit(
@@ -186,7 +186,7 @@ fun AboutScreen(
                                 )
                             }
                             Text(
-                                text = "开源、只读的 Android 足球资讯与赛程客户端",
+                                text = "开源、可自定义数据源的 Android 足球阅读器",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = colorScheme.onSurfaceVariant,
                             )
@@ -225,16 +225,16 @@ fun AboutScreen(
                                 modifier = Modifier.size(20.dp),
                             )
                             Text(
-                                text = "纯净与隐私承诺",
+                                text = "本地优先与隐私说明",
                                 style = MaterialTheme.typography.titleMedium,
                                 color = colorScheme.onSurface,
                             )
                         }
 
-                        PrivacyBulletRow("零遥测与行为追踪：不采集设备 ID，不接入任何广告或统计 SDK。")
-                        PrivacyBulletRow("零登录打扰：无需账号即可使用全部阅读、赛程、主队与数据功能，所有偏好与收藏仅保存在本机。")
-                        PrivacyBulletRow("零广告、零推单预测：永久移除开屏广告、信息流推广、竞彩/足彩/专家方案与赔率指数。")
-                        PrivacyBulletRow("零游戏与电商冗余：彻底剔除手游推广、小游戏中心、商城与金币任务。")
+                        PrivacyBulletRow("无统计与追踪 SDK：不采集设备 ID，不接入任何第三方统计或商业 SDK。")
+                        PrivacyBulletRow("本地存储无需登录：收藏、阅读历史、屏蔽词与偏好设置仅保存在设备本地。")
+                        PrivacyBulletRow("不内置商业站点地址：运行时仅连接你在「设置 → 数据源配置」中主动填写或导入的接口。")
+                        PrivacyBulletRow("极简足球阅读视图：专注赛程、资讯与数据排版，支持自定义关键词过滤与手动跳转浏览器查看更新。")
                     }
                 }
             }

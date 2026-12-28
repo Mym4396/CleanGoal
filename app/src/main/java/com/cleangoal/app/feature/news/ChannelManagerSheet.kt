@@ -117,7 +117,7 @@ fun ChannelManagerSheet(
                     )
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
-                        text = "仅保留纯净足球频道，自动屏蔽广告、预测与游戏",
+                        text = "自由启用或调整足球频道显示顺序",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

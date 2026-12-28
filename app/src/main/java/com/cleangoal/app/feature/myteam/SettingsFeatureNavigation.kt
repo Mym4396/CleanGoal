@@ -16,6 +16,7 @@ import com.cleangoal.app.feature.favorites.MineViewModel
 import com.cleangoal.app.feature.favorites.MutedKeywordsScreen
 import com.cleangoal.app.feature.favorites.MutedKeywordsViewModel
 import com.cleangoal.app.feature.settings.AboutScreen
+import com.cleangoal.app.feature.settings.DataSourceConfigScreen
 import com.cleangoal.app.feature.settings.SettingsScreen
 import com.cleangoal.app.feature.settings.SettingsViewModel
 
@@ -133,6 +134,19 @@ fun NavGraphBuilder.settingsFeatureGraph(
             onOpenMutedKeywords = {
                 navController.navigate(Routes.MutedKeywords)
             },
+            onOpenDataSourceConfig = {
+                navController.navigate(Routes.DataSourceConfig)
+            },
+        )
+    }
+
+    composable<Routes.DataSourceConfig> {
+        val viewModel: SettingsViewModel = viewModel(
+            factory = SettingsViewModel.factory(dataContainer),
+        )
+        DataSourceConfigScreen(
+            viewModel = viewModel,
+            onBack = { navController.popBackStack() },
         )
     }
 

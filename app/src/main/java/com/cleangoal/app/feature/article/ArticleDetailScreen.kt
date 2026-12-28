@@ -357,6 +357,7 @@ fun ArticleDetailScreen(
                     if (article.isBlockedPaidContent) {
                         item(key = "blocked_paid_notice") {
                             BlockedPaidContentCard(
+                                showOpenInBrowser = article.shareUrl.startsWith("https://", ignoreCase = true),
                                 onOpenInBrowser = { openInCustomTabOrBrowser(context, article.shareUrl) },
                             )
                         }
@@ -849,6 +850,7 @@ private fun RelatedEntitiesRow(
 
 @Composable
 private fun BlockedPaidContentCard(
+    showOpenInBrowser: Boolean = true,
     onOpenInBrowser: () -> Unit,
 ) {
     Surface(
@@ -873,27 +875,29 @@ private fun BlockedPaidContentCard(
                 modifier = Modifier.size(40.dp),
             )
             Text(
-                text = "已自动屏蔽付费 / 推广内容",
+                text = "该条目暂不支持正文预览",
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSurface,
                 textAlign = TextAlign.Center,
             )
             Text(
-                text = "净球专注于纯净、无付费推单与无广告的免费足球阅读体验。如需查阅原文，可使用外部浏览器打开。",
+                text = "该内容可能需要登录或完整网页环境才能查看，如需浏览请使用外部浏览器打开原文。",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
             )
-            Spacer(modifier = Modifier.height(4.dp))
-            OutlinedButton(onClick = onOpenInBrowser) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
-                    contentDescription = null,
-                    modifier = Modifier.size(16.dp),
-                )
-                Spacer(modifier = Modifier.width(6.dp))
-                Text("在浏览器查看原文")
+            if (showOpenInBrowser) {
+                Spacer(modifier = Modifier.height(4.dp))
+                OutlinedButton(onClick = onOpenInBrowser) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("在浏览器查看原文")
+                }
             }
         }
     }
@@ -1035,10 +1039,15 @@ private fun routeArticleLink(
 }
 
 private fun shareArticle(context: Context, title: String, shareUrl: String) {
+    val shareText = if (shareUrl.startsWith("https://", ignoreCase = true)) {
+        "$title\n$shareUrl"
+    } else {
+        title
+    }
     val intent = Intent(Intent.ACTION_SEND).apply {
         type = "text/plain"
         putExtra(Intent.EXTRA_SUBJECT, title)
-        putExtra(Intent.EXTRA_TEXT, "$title\n$shareUrl")
+        putExtra(Intent.EXTRA_TEXT, shareText)
     }
     runCatching {
         context.startActivity(Intent.createChooser(intent, "分享资讯"))
@@ -1046,7 +1055,9 @@ private fun shareArticle(context: Context, title: String, shareUrl: String) {
 }
 
 private fun openInCustomTabOrBrowser(context: Context, url: String) {
-    val uri = runCatching { Uri.parse(url) }.getOrNull() ?: return
+    val trimmed = url.trim()
+    if (!trimmed.startsWith("https://", ignoreCase = true)) return
+    val uri = runCatching { Uri.parse(trimmed) }.getOrNull() ?: return
     val launched = runCatching {
         CustomTabsIntent.Builder()
             .setShowTitle(true)

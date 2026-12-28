@@ -141,7 +141,7 @@ fun SearchScreen(
                     )
                 }
                 is UiState.Loading -> {
-                    LoadingView(message = "正在检索纯净足球数据…")
+                    LoadingView(message = "正在检索足球数据…")
                 }
                 is UiState.Error -> {
                     ErrorRetryView(
@@ -368,7 +368,7 @@ private fun SearchIdleContent(
                 }
             }
             Text(
-                text = "净球已永久屏蔽商城商品、圈子推广、预测方案与游戏广告结果。",
+                text = "搜索结果仅展示足球相关的球队、球员、比赛与资讯条目。",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 4.dp),

@@ -291,6 +291,26 @@ class CompetitionViewModel(
         }
     }
 
+    fun reloadForDataSourceChange() {
+        competitionJobs.values.forEach { it.cancel() }
+        competitionJobs.clear()
+        roundJobs.values.forEach { it.cancel() }
+        roundJobs.clear()
+        _uiState.update {
+            it.copy(
+                competitionPages = emptyMap(),
+                seasons = emptyList(),
+                selectedSeasonId = "",
+                standingsState = UiState.Loading,
+                goalsRankingState = UiState.Loading,
+                assistsRankingState = UiState.Loading,
+                scheduleState = UiState.Loading,
+                isSwitchingRound = false,
+            )
+        }
+        loadCompetitionsAndInitialData()
+    }
+
     fun retryStandings() = retryStandingsFor(_uiState.value.selectedCompetitionId)
 
     fun retryStandingsFor(competitionId: String) {

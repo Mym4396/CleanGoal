@@ -290,7 +290,7 @@ private fun TeamPickerWelcomeBanner(
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = "一键掌握主队赛程、近期战绩、纯净新闻与阵容数据，零广告免登录",
+                        text = "一键掌握主队赛程、近期战绩、资讯与阵容数据，无需登录",
                         style = MaterialTheme.typography.bodySmall,
                         color = colorScheme.onSurfaceVariant,
                     )

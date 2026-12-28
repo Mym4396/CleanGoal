@@ -43,6 +43,7 @@ object NetworkFactory {
         isDebug: Boolean = false,
         userAgent: String = DEFAULT_MOBILE_USER_AGENT,
         defaultHeaders: Map<String, String> = emptyMap(),
+        extraInterceptors: List<Interceptor> = emptyList(),
     ): OkHttpClient {
         val headerInterceptor = Interceptor { chain ->
             val original = chain.request()
@@ -66,7 +67,8 @@ object NetworkFactory {
             .readTimeout(TIMEOUT_SECONDS, TimeUnit.SECONDS)
             .writeTimeout(TIMEOUT_SECONDS, TimeUnit.SECONDS)
             .retryOnConnectionFailure(true)
-            .addInterceptor(headerInterceptor)
+        extraInterceptors.forEach(builder::addInterceptor)
+        builder.addInterceptor(headerInterceptor)
 
         if (cacheDir != null) {
             val httpCacheDir = File(cacheDir, "http_cache")

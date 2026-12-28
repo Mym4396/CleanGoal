@@ -1,6 +1,7 @@
 package com.cleangoal.app.data.repository
 
 import com.cleangoal.app.core.di.CoreContainer
+import com.cleangoal.app.core.network.DataSourceNotConfiguredException
 import com.cleangoal.app.core.network.NetworkFactory
 import com.cleangoal.app.data.mapper.ArticleMapper
 import com.cleangoal.app.data.mapper.NewsMapper
@@ -58,6 +59,9 @@ class NewsRepositoryImpl(
         val remoteResult = suspendRunCatching {
             val response = feedApi.getIndexMenu()
             NewsMapper.mapCleanTabs(response, contentFilterEngine)
+        }
+        if (remoteResult.exceptionOrNull() is DataSourceNotConfiguredException) {
+            return@withContext remoteResult
         }
         remoteResult.recover { NewsMapper.DEFAULT_CLEAN_NEWS_TABS }
     }

@@ -10,6 +10,7 @@ import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.cleangoal.app.core.network.DataSourceEndpoints
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
@@ -45,6 +46,9 @@ class UserPreferencesRepository(
         val PRIMARY_TEAM_ID = stringPreferencesKey("primary_team_id")
         val PRIMARY_TEAM_NAME = stringPreferencesKey("primary_team_name")
         val PRIMARY_TEAM_LOGO_URL = stringPreferencesKey("primary_team_logo_url")
+        val DATA_SOURCE_FEED_BASE_URL = stringPreferencesKey("data_source_feed_base_url")
+        val DATA_SOURCE_STATS_BASE_URL = stringPreferencesKey("data_source_stats_base_url")
+        val DATA_SOURCE_WEB_BASE_URL = stringPreferencesKey("data_source_web_base_url")
     }
 
     val preferences: Flow<UserPreferences> = dataStore.data
@@ -112,6 +116,9 @@ class UserPreferencesRepository(
                 primaryTeamName = prefs[Keys.PRIMARY_TEAM_NAME]?.takeIf { it.isNotBlank() },
                 primaryTeamLogoUrl = prefs[Keys.PRIMARY_TEAM_LOGO_URL]?.takeIf { it.isNotBlank() },
                 autoHideTopBarOnScroll = prefs[Keys.AUTO_HIDE_TOP_BAR_ON_SCROLL] ?: true,
+                dataSourceFeedBaseUrl = prefs[Keys.DATA_SOURCE_FEED_BASE_URL].orEmpty(),
+                dataSourceStatsBaseUrl = prefs[Keys.DATA_SOURCE_STATS_BASE_URL].orEmpty(),
+                dataSourceWebBaseUrl = prefs[Keys.DATA_SOURCE_WEB_BASE_URL].orEmpty(),
             )
         }
 
@@ -218,6 +225,22 @@ class UserPreferencesRepository(
             prefs.remove(Keys.PRIMARY_TEAM_ID)
             prefs.remove(Keys.PRIMARY_TEAM_NAME)
             prefs.remove(Keys.PRIMARY_TEAM_LOGO_URL)
+        }
+    }
+
+    suspend fun setDataSourceEndpoints(endpoints: DataSourceEndpoints) {
+        dataStore.edit { prefs ->
+            prefs[Keys.DATA_SOURCE_FEED_BASE_URL] = endpoints.feedBaseUrl.trim()
+            prefs[Keys.DATA_SOURCE_STATS_BASE_URL] = endpoints.statsBaseUrl.trim()
+            prefs[Keys.DATA_SOURCE_WEB_BASE_URL] = endpoints.webBaseUrl.trim()
+        }
+    }
+
+    suspend fun clearDataSourceEndpoints() {
+        dataStore.edit { prefs ->
+            prefs.remove(Keys.DATA_SOURCE_FEED_BASE_URL)
+            prefs.remove(Keys.DATA_SOURCE_STATS_BASE_URL)
+            prefs.remove(Keys.DATA_SOURCE_WEB_BASE_URL)
         }
     }
 

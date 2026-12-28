@@ -51,6 +51,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -70,6 +71,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.cleangoal.app.core.network.DataSourceConfig
 import com.cleangoal.app.core.preferences.FeedCardStyle
 import com.cleangoal.app.core.theme.LocalFeedCardStyle
 import com.cleangoal.app.core.theme.LocalListDensity
@@ -137,6 +139,17 @@ fun MatchesScreen(
     LaunchedEffect(currentDestination, autoHideTopBarEnabled) {
         topBarScrollBehavior.state.contentOffset = 0f
         topBarScrollBehavior.state.heightOffset = 0f
+    }
+
+    val dataSourceRevision by DataSourceConfig.revision.collectAsStateWithLifecycle()
+    var lastHandledRevision by remember { mutableLongStateOf(dataSourceRevision) }
+    LaunchedEffect(dataSourceRevision) {
+        if (dataSourceRevision != lastHandledRevision) {
+            lastHandledRevision = dataSourceRevision
+            if (DataSourceConfig.isConfigured) {
+                viewModel.reloadForDataSourceChange()
+            }
+        }
     }
 
     DisposableEffect(lifecycleOwner, viewModel) {

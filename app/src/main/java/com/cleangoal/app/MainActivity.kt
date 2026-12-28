@@ -63,6 +63,7 @@ import com.cleangoal.app.core.ui.LocalCurrentDestination
 import com.cleangoal.app.core.ui.LocalFloatingNavBarBottomPadding
 import com.cleangoal.app.core.ui.LocalFloatingNavBarScrollController
 import com.cleangoal.app.core.ui.LocalHazeState
+import com.cleangoal.app.core.ui.LocalOpenDataSourceConfig
 import com.cleangoal.app.core.ui.CleanGoalMotion
 import com.cleangoal.app.core.ui.applyHighRefreshRate
 import com.cleangoal.app.core.ui.convergePendingIconOnStop
@@ -246,6 +247,11 @@ private fun CleanGoalRootShell(
         LocalAppIconStyle provides appIconStyle,
         LocalAutoHideTopBarOnScroll provides autoHideTopBarOnScroll,
         LocalCurrentDestination provides currentDestination,
+        LocalOpenDataSourceConfig provides {
+            navController.navigate(Routes.DataSourceConfig) {
+                launchSingleTop = true
+            }
+        },
     ) {
         Surface(
             modifier = Modifier.fillMaxSize(),

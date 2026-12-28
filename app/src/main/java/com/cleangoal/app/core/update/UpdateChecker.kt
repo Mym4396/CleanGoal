@@ -6,8 +6,6 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
@@ -16,7 +14,6 @@ import okhttp3.Request
 
 /**
  * Immutable snapshot of the latest published release metadata returned by the remote endpoint.
- * Optional asset URLs come directly from the release API response for in-app APK download.
  */
 data class ReleaseInfo(
     val tagName: String,
@@ -24,10 +21,6 @@ data class ReleaseInfo(
     val htmlUrl: String,
     val body: String,
     val publishedAt: String,
-    val apkDownloadUrl: String? = null,
-    val apkFileName: String? = null,
-    val apkSizeBytes: Long = 0L,
-    val sha256SumsUrl: String? = null,
 )
 
 /**
@@ -132,10 +125,8 @@ private fun parseVersionSegments(raw: String): List<Long> {
 }
 
 /**
- * Checks the project's GitHub Releases page for a newer version via OkHttp.
- *
- * Reads release metadata and, when available, exposes the release's APK and SHA256SUMS asset
- * URLs so the user can choose in-app download or the external browser release page.
+ * Checks the project's GitHub Releases metadata for a newer version via OkHttp.
+ * Opening and downloading any release happens exclusively in the user's external browser.
  */
 class UpdateChecker(
     private val client: OkHttpClient = NetworkFactory.createOkHttpClient(),
@@ -194,28 +185,6 @@ class UpdateChecker(
         val tagName = stringField("tag_name")
         require(tagName.isNotEmpty()) { "Release response is missing tag_name" }
 
-        val assets = (root["assets"] as? JsonArray)?.mapNotNull { element ->
-            val obj = element as? JsonObject ?: return@mapNotNull null
-            val assetName = (obj["name"] as? JsonPrimitive)?.contentOrNull?.trim().orEmpty()
-            val downloadUrl = (obj["browser_download_url"] as? JsonPrimitive)?.contentOrNull?.trim().orEmpty()
-            if (assetName.isEmpty() || downloadUrl.isEmpty()) return@mapNotNull null
-            val size = (obj["size"] as? JsonPrimitive)?.contentOrNull?.toLongOrNull() ?: 0L
-            Triple(assetName, downloadUrl, size)
-        }.orEmpty()
-
-        val apkAsset = assets
-            .filter { (name, url, _) ->
-                name.endsWith(".apk", ignoreCase = true) && isAllowedUpdateDownloadUrl(url)
-            }
-            .sortedByDescending { (name, _, _) -> name.startsWith("CleanGoal", ignoreCase = true) }
-            .firstOrNull()
-        val sumsAsset = assets
-            .filter { (name, url, _) ->
-                (name.startsWith("SHA256SUMS", ignoreCase = true) || name.endsWith(".sha256", ignoreCase = true)) &&
-                    isAllowedUpdateDownloadUrl(url)
-            }
-            .firstOrNull()
-
         val rawHtmlUrl = stringField("html_url")
         val htmlUrl = if (rawHtmlUrl.startsWith("https://", ignoreCase = true)) {
             rawHtmlUrl
@@ -228,10 +197,6 @@ class UpdateChecker(
             htmlUrl = htmlUrl,
             body = stringField("body"),
             publishedAt = stringField("published_at"),
-            apkDownloadUrl = apkAsset?.second,
-            apkFileName = apkAsset?.first,
-            apkSizeBytes = apkAsset?.third ?: 0L,
-            sha256SumsUrl = sumsAsset?.second,
         )
     }
 

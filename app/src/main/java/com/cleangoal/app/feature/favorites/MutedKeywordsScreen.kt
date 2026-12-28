@@ -218,14 +218,14 @@ fun MutedKeywordsScreen(
                                 modifier = Modifier.size(22.dp),
                             )
                             Text(
-                                text = "广告、预测推单与游戏推广已默认永久屏蔽",
+                                text = "内置足球内容基础筛选已启用",
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.SemiBold,
                                 color = colorScheme.onPrimaryContainer,
                             )
                         }
                         Text(
-                            text = "商业广告、竞彩/足彩/赔率/专家推单以及手游/小游戏推广均在底层默认过滤，无需在此手动添加。",
+                            text = "阅读器默认仅展示常规足球赛事与资讯条目，非赛事分类内容已由基础规则自动折叠，无需手动添加。",
                             style = MaterialTheme.typography.bodySmall,
                             color = colorScheme.onPrimaryContainer.copy(alpha = 0.85f),
                         )
@@ -236,12 +236,12 @@ fun MutedKeywordsScreen(
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "严格反推单与反游戏词过滤",
+                                    text = "强化非赛事内容筛选",
                                     style = MaterialTheme.typography.labelLarge,
                                     color = colorScheme.onPrimaryContainer,
                                 )
                                 Text(
-                                    text = "拦截标题中含盘口、稳胆、礼包码等软文",
+                                    text = "进一步过滤标题中包含非赛事推广关键词的条目",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = colorScheme.onPrimaryContainer.copy(alpha = 0.78f),
                                 )

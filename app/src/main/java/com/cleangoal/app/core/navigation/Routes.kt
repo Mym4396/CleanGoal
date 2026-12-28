@@ -55,5 +55,8 @@ object Routes {
     data object Settings
 
     @Serializable
+    data object DataSourceConfig
+
+    @Serializable
     data object About
 }

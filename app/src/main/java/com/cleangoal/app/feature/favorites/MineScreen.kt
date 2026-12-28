@@ -118,7 +118,7 @@ fun MineScreen(
 
         item(key = "local_library_group") {
             GroupedActionCard(
-                title = "本地内容与净化",
+                title = "本地收藏与筛选",
                 modifier = Modifier.padding(horizontal = 16.dp),
             ) {
                 MineActionRow(
@@ -232,7 +232,7 @@ private fun CleanGoalIdentityHeaderCard(
                     )
                     Spacer(modifier = Modifier.height(3.dp))
                     Text(
-                        text = "免登录 · 零遥测 · 零推单预测 · 零游戏推广",
+                        text = "免登录 · 本地优先 · 极简阅读体验",
                         style = MaterialTheme.typography.bodySmall,
                         color = colorScheme.onSurfaceVariant,
                     )
@@ -253,21 +253,21 @@ private fun CleanGoalIdentityHeaderCard(
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.VerifiedUser,
-                        contentDescription = "净化盾",
+                        contentDescription = "筛选状态",
                         tint = colorScheme.primary,
                         modifier = Modifier.size(20.dp),
                     )
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "本次已为你过滤 $purifiedCount 条推广 / 竞猜 / 非足球杂讯",
+                            text = "本次阅读已按偏好过滤 $purifiedCount 条非关注内容",
                             style = MaterialTheme.typography.labelLarge.tabular(),
                             color = colorScheme.onPrimaryContainer,
                         )
                         Text(
                             text = if (strictFilterEnabled) {
-                                "5 层纯净引擎与严格反推单过滤已开启"
+                                "强化内容筛选规则已开启"
                             } else {
-                                "5 层核心广告与预测游戏拦截持续运行中"
+                                "基础足球内容筛选持续运行中"
                             },
                             style = MaterialTheme.typography.labelSmall,
                             color = colorScheme.onPrimaryContainer.copy(alpha = 0.8f),
@@ -357,7 +357,7 @@ private fun PrimaryTeamQuickCard(
                     text = if (hasPrimary) {
                         "我的主队 · 点击查看球队档案"
                     } else {
-                        "定制专属赛程、近期战绩与纯净主队新闻"
+                        "定制专属赛程、近期战绩与主队资讯"
                     },
                     style = MaterialTheme.typography.bodySmall,
                     color = colorScheme.onSurfaceVariant,

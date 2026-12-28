@@ -245,6 +245,28 @@ class MatchesViewModel(
         )
     }
 
+    fun reloadForDataSourceChange() {
+        tabLoadJobs.values.forEach { it.cancel() }
+        tabLoadJobs.clear()
+        earlierLoadJobs.values.forEach { it.cancel() }
+        earlierLoadJobs.clear()
+        laterLoadJobs.values.forEach { it.cancel() }
+        laterLoadJobs.clear()
+        livePollJob?.cancel()
+        rawMatchesByTab.clear()
+        _uiState.update {
+            it.copy(
+                tabStates = emptyMap(),
+                matchesState = UiState.Loading,
+                currentStartParam = null,
+                prevStartParam = null,
+                nextStartParam = null,
+                hasLiveMatches = false,
+            )
+        }
+        loadInitialTabsAndMatches()
+    }
+
     /**
      * Pull-down continuous timeline loader: fetches earlier finished matches and prepends/merges
      * them into the existing timeline without discarding today's or upcoming games.

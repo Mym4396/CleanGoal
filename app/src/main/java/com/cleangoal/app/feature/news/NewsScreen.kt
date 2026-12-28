@@ -57,6 +57,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -75,6 +76,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.cleangoal.app.core.network.DataSourceConfig
 import com.cleangoal.app.core.preferences.FeedCardStyle
 import com.cleangoal.app.core.theme.LocalFeedCardStyle
 import com.cleangoal.app.core.theme.LocalListDensity
@@ -159,6 +161,17 @@ fun NewsScreen(
 
     var actionMenuArticle by remember { mutableStateOf<NewsArticle?>(null) }
     var muteDialogArticle by remember { mutableStateOf<NewsArticle?>(null) }
+
+    val dataSourceRevision by DataSourceConfig.revision.collectAsStateWithLifecycle()
+    var lastHandledRevision by remember { mutableLongStateOf(dataSourceRevision) }
+    LaunchedEffect(dataSourceRevision) {
+        if (dataSourceRevision != lastHandledRevision) {
+            lastHandledRevision = dataSourceRevision
+            if (DataSourceConfig.isConfigured) {
+                viewModel.loadTabs()
+            }
+        }
+    }
 
     LaunchedEffect(uiState.snackbarMessage) {
         val message = uiState.snackbarMessage ?: return@LaunchedEffect
@@ -651,10 +664,15 @@ private fun QuickMuteKeywordDialog(
 }
 
 private fun shareArticleLink(context: Context, title: String, shareUrl: String) {
+    val shareText = if (shareUrl.startsWith("https://", ignoreCase = true)) {
+        "$title\n$shareUrl"
+    } else {
+        title
+    }
     val intent = Intent(Intent.ACTION_SEND).apply {
         type = "text/plain"
         putExtra(Intent.EXTRA_SUBJECT, title)
-        putExtra(Intent.EXTRA_TEXT, "$title\n$shareUrl")
+        putExtra(Intent.EXTRA_TEXT, shareText)
     }
     runCatching {
         context.startActivity(Intent.createChooser(intent, "分享资讯"))

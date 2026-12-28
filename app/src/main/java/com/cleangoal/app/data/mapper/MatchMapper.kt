@@ -89,7 +89,7 @@ object MatchMapper {
             if (!filterEngine.isAllowedMatchTab(rawId, item.type, item.api, item.label, leagueId)) {
                 return@mapNotNull null
             }
-            val apiPath = item.api?.trim()?.removePrefix(DataSourceConfig.FEED_BASE_URL)?.removePrefix("/")
+            val apiPath = item.api?.let(DataSourceConfig::stripFeedBasePrefix)?.takeIf { it.isNotEmpty() }
             val tabId = when {
                 apiPath?.contains("data/tab/new/soccer") == true -> "soccer"
                 apiPath?.contains("data/tab/new/important") == true -> "important"

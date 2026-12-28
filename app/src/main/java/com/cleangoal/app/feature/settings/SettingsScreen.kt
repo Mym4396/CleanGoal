@@ -36,6 +36,7 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CleaningServices
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.DataSaverOn
+import androidx.compose.material.icons.outlined.Dns
 import androidx.compose.material.icons.rounded.FormatLineSpacing
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Security
@@ -102,6 +103,7 @@ fun SettingsScreen(
     viewModel: SettingsViewModel,
     onBack: () -> Unit,
     onOpenMutedKeywords: () -> Unit,
+    onOpenDataSourceConfig: () -> Unit = {},
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -163,6 +165,21 @@ fun SettingsScreen(
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
+            item(key = "section_data_source") {
+                SettingsSectionCard(title = "数据源") {
+                    SettingsNavigationRow(
+                        icon = Icons.Outlined.Dns,
+                        title = "数据源配置",
+                        subtitle = if (state.preferences.isDataSourceConfigured) {
+                            "已配置 · ${state.preferences.dataSourceEndpoints.displayHostSummary}"
+                        } else {
+                            "未配置（点击填写或导入 JSON）"
+                        },
+                        onClick = onOpenDataSourceConfig,
+                    )
+                }
+            }
+
             item(key = "section_appearance_reading") {
                 SettingsSectionCard(title = "外观与排版") {
                     ThemeModeSelectorBlock(
@@ -306,11 +323,11 @@ fun SettingsScreen(
             }
 
             item(key = "section_purification_filter") {
-                SettingsSectionCard(title = "净化与过滤") {
+                SettingsSectionCard(title = "内容筛选") {
                     SettingsSwitchRow(
                         icon = Icons.Rounded.Security,
-                        title = "严格反推单与反游戏过滤",
-                        subtitle = "核心广告、预测彩票、赔率与游戏中心已永久屏蔽；开启严格模式将进一步拦截软文推单与手游推广",
+                        title = "强化非赛事内容筛选",
+                        subtitle = "开启后将按更严格的关键词与类别规则过滤非足球赛事相关内容",
                         checked = state.preferences.strictAntiBettingFilter,
                         onCheckedChange = viewModel::setStrictAntiBettingFilter,
                     )

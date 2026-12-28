@@ -2,6 +2,7 @@ package com.cleangoal.app.core
 
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import com.cleangoal.app.core.database.FavoriteEntity
+import com.cleangoal.app.core.network.DataSourceEndpoints
 import com.cleangoal.app.core.network.NetworkFactory
 import com.cleangoal.app.core.preferences.AppColorPalette
 import com.cleangoal.app.core.preferences.AppIconStyle
@@ -133,6 +134,26 @@ class CoreInfrastructureTest {
         assertEquals(null, cleared.primaryTeamId)
         assertEquals(null, cleared.primaryTeamName)
         assertEquals(null, cleared.primaryTeamLogoUrl)
+
+        repo.setDataSourceEndpoints(
+            DataSourceEndpoints(
+                feedBaseUrl = "https://feed.example.test/",
+                statsBaseUrl = "https://stats.example.test/",
+                webBaseUrl = "https://www.example.test",
+            ),
+        )
+        val withDs = repo.preferences.first()
+        assertTrue(withDs.isDataSourceConfigured)
+        assertEquals("https://feed.example.test/", withDs.dataSourceFeedBaseUrl)
+        assertEquals("https://stats.example.test/", withDs.dataSourceStatsBaseUrl)
+        assertEquals("https://www.example.test", withDs.dataSourceWebBaseUrl)
+
+        repo.clearDataSourceEndpoints()
+        val clearedDs = repo.preferences.first()
+        assertFalse(clearedDs.isDataSourceConfigured)
+        assertEquals("", clearedDs.dataSourceFeedBaseUrl)
+        assertEquals("", clearedDs.dataSourceStatsBaseUrl)
+        assertEquals("", clearedDs.dataSourceWebBaseUrl)
     }
 
     @Test

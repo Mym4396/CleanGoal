@@ -41,6 +41,7 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -53,6 +54,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.cleangoal.app.core.network.DataSourceConfig
 import com.cleangoal.app.core.theme.LocalCleanGoalColors
 import com.cleangoal.app.core.theme.tabular
 import com.cleangoal.app.core.ui.CapsuleTabItem
@@ -98,6 +100,17 @@ fun CompetitionScreen(
     LaunchedEffect(currentDestination, autoHideTopBarEnabled) {
         topBarScrollBehavior.state.contentOffset = 0f
         topBarScrollBehavior.state.heightOffset = 0f
+    }
+
+    val dataSourceRevision by DataSourceConfig.revision.collectAsStateWithLifecycle()
+    var lastHandledRevision by remember { mutableLongStateOf(dataSourceRevision) }
+    LaunchedEffect(dataSourceRevision) {
+        if (dataSourceRevision != lastHandledRevision) {
+            lastHandledRevision = dataSourceRevision
+            if (DataSourceConfig.isConfigured) {
+                viewModel.reloadForDataSourceChange()
+            }
+        }
     }
 
     // Mandatory clearance for FrostedFloatingNavBar when serving top-level 「数据」 tab

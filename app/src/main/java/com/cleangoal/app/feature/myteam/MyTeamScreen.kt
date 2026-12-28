@@ -62,6 +62,9 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -75,6 +78,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.cleangoal.app.core.network.DataSourceConfig
 import com.cleangoal.app.core.theme.LocalCleanGoalColors
 import com.cleangoal.app.core.theme.LocalFeedCardStyle
 import com.cleangoal.app.core.theme.MatchRowScoreStyle
@@ -114,6 +118,17 @@ fun MyTeamScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val bottomPadding = LocalFloatingNavBarBottomPadding.current
     val colorScheme = MaterialTheme.colorScheme
+
+    val dataSourceRevision by DataSourceConfig.revision.collectAsStateWithLifecycle()
+    var lastHandledRevision by remember { mutableLongStateOf(dataSourceRevision) }
+    LaunchedEffect(dataSourceRevision) {
+        if (dataSourceRevision != lastHandledRevision) {
+            lastHandledRevision = dataSourceRevision
+            if (DataSourceConfig.isConfigured) {
+                viewModel.refresh()
+            }
+        }
+    }
 
     Column(
         modifier = Modifier
@@ -877,7 +892,7 @@ private fun LazyListScope.myTeamNewsSection(
             } else {
                 EmptyStateView(
                     title = "暂无主队资讯",
-                    subtitle = "已自动过滤广告、推单与已屏蔽关键词内容",
+                    subtitle = "当前暂无符合筛选条件的主队资讯",
                     modifier = Modifier.height(220.dp),
                 )
             }

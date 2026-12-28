@@ -3,6 +3,8 @@ package com.cleangoal.app.feature.settings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.cleangoal.app.core.network.DataSourceConfig
+import com.cleangoal.app.core.network.DataSourceEndpoints
 import com.cleangoal.app.core.preferences.AppColorPalette
 import com.cleangoal.app.core.preferences.AppIconStyle
 import com.cleangoal.app.core.preferences.DockBackdropStyle
@@ -65,6 +67,7 @@ private data class CacheState(
 class SettingsViewModel(
     private val preferencesRepository: UserPreferencesRepository,
     private val userLibraryRepository: UserLibraryRepository,
+    private val onEvictHttpCache: () -> Unit = {},
 ) : ViewModel() {
 
     private val cacheState = MutableStateFlow(CacheState())
@@ -190,6 +193,36 @@ class SettingsViewModel(
         }
     }
 
+    fun saveDataSourceEndpoints(
+        feedRaw: String,
+        statsRaw: String,
+        webRaw: String,
+    ): Result<DataSourceEndpoints> {
+        val result = DataSourceConfig.validateAndBuildEndpoints(
+            feedRaw = feedRaw,
+            statsRaw = statsRaw,
+            webRaw = webRaw,
+        )
+        result.onSuccess { endpoints ->
+            DataSourceConfig.updateEndpoints(endpoints)
+            onEvictHttpCache()
+            viewModelScope.launch {
+                preferencesRepository.setDataSourceEndpoints(endpoints)
+                cacheState.update { it.copy(statusMessage = "数据源已保存并生效") }
+            }
+        }
+        return result
+    }
+
+    fun clearDataSourceEndpoints() {
+        DataSourceConfig.clearEndpoints()
+        onEvictHttpCache()
+        viewModelScope.launch {
+            preferencesRepository.clearDataSourceEndpoints()
+            cacheState.update { it.copy(statusMessage = "已清空数据源配置") }
+        }
+    }
+
     fun setLiveAutoRefreshSeconds(seconds: Int) {
         viewModelScope.launch {
             preferencesRepository.setLiveAutoRefreshSeconds(seconds)
@@ -253,6 +286,9 @@ class SettingsViewModel(
                     return SettingsViewModel(
                         preferencesRepository = dataContainer.coreContainer.preferencesRepository,
                         userLibraryRepository = dataContainer.userLibraryRepository,
+                        onEvictHttpCache = {
+                            runCatching { dataContainer.coreContainer.okHttpClient.cache?.evictAll() }
+                        },
                     ) as T
                 }
             }

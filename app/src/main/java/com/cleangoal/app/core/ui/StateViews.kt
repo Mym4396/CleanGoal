@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CloudOff
+import androidx.compose.material.icons.outlined.Dns
 import androidx.compose.material.icons.outlined.Inbox
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -17,6 +18,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -24,6 +26,13 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.cleangoal.app.R
+import com.cleangoal.app.core.network.DataSourceConfig
+
+/**
+ * Callback exposed by `MainActivity` so unconfigured-source error states anywhere in the app can
+ * jump directly to「设置 → 数据源配置」without threading extra parameters through every screen.
+ */
+val LocalOpenDataSourceConfig = staticCompositionLocalOf<(() -> Unit)?> { null }
 
 @Composable
 fun LoadingView(
@@ -60,6 +69,10 @@ fun ErrorRetryView(
     modifier: Modifier = Modifier,
     retryLabel: String = stringResource(R.string.action_retry),
 ) {
+    val openDataSourceConfig = LocalOpenDataSourceConfig.current
+    val needsDataSourceSetup = openDataSourceConfig != null &&
+        (message.contains("尚未配置数据源") || !DataSourceConfig.isConfigured)
+
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -67,22 +80,53 @@ fun ErrorRetryView(
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Icon(
-            imageVector = Icons.Outlined.CloudOff,
-            contentDescription = null,
-            modifier = Modifier.size(48.dp),
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Spacer(modifier = Modifier.height(14.dp))
-        Text(
-            text = message.ifBlank { stringResource(R.string.state_error_generic) },
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-        )
-        Spacer(modifier = Modifier.height(18.dp))
-        Button(onClick = onRetry) {
-            Text(text = retryLabel)
+        if (needsDataSourceSetup) {
+            Icon(
+                imageVector = Icons.Outlined.Dns,
+                contentDescription = null,
+                modifier = Modifier.size(48.dp),
+                tint = MaterialTheme.colorScheme.primary,
+            )
+            Spacer(modifier = Modifier.height(14.dp))
+            Text(
+                text = "尚未配置数据源",
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+                textAlign = TextAlign.Center,
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = "CleanGoal 为开源通用足球阅读器，不内置第三方商业站点地址。请配置你的数据源接口或粘贴 JSON 导入。",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+            )
+            Spacer(modifier = Modifier.height(18.dp))
+            Button(onClick = openDataSourceConfig) {
+                Text(text = "配置数据源")
+            }
+            Spacer(modifier = Modifier.height(8.dp))
+            OutlinedButton(onClick = onRetry) {
+                Text(text = retryLabel)
+            }
+        } else {
+            Icon(
+                imageVector = Icons.Outlined.CloudOff,
+                contentDescription = null,
+                modifier = Modifier.size(48.dp),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(modifier = Modifier.height(14.dp))
+            Text(
+                text = message.ifBlank { stringResource(R.string.state_error_generic) },
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+            )
+            Spacer(modifier = Modifier.height(18.dp))
+            Button(onClick = onRetry) {
+                Text(text = retryLabel)
+            }
         }
     }
 }

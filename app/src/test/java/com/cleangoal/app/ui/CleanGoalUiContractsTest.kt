@@ -23,7 +23,6 @@ import com.cleangoal.app.core.preferences.UserPreferencesRepository
 import com.cleangoal.app.core.ui.TopBarCollapseMath
 import com.cleangoal.app.core.ui.UiState
 import com.cleangoal.app.core.ui.collapsibleTopBarContainerHeight
-import com.cleangoal.app.core.update.ApkDownloader
 import com.cleangoal.app.core.update.UpdateCheckRow
 import com.cleangoal.app.core.update.UpdateChecker
 import com.cleangoal.app.core.update.UpdateSessionManager
@@ -38,7 +37,6 @@ import com.cleangoal.app.feature.article.commentsSectionItems
 import com.cleangoal.app.feature.favorites.MineScreen
 import com.cleangoal.app.feature.favorites.MineViewModel
 import java.io.File
-import java.security.MessageDigest
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -46,7 +44,6 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import okio.Buffer
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -207,25 +204,18 @@ class CleanGoalUiContractsTest {
     }
 
     @Test
-    fun updateCheckRow_downloadsVerifiesAndShowsReadyDialogThroughManager() {
+    fun updateCheckRow_checksLatestAndShowsBrowserOpenDialog() {
         val server = MockWebServer()
         server.start()
         try {
-            val apkBytes = ByteArray(120_000) { (it % 199).toByte() }
-            val sha = MessageDigest.getInstance("SHA-256").digest(apkBytes)
-                .joinToString("") { "%02x".format(it.toInt() and 0xFF) }
             val base = server.url("/").toString().trimEnd('/')
             val releaseBody = """
                 {
-                  "tag_name": "v1.1.0",
-                  "name": "v1.1.0",
-                  "html_url": "https://example.invalid/releases/v1.1.0",
-                  "body": "界面精简与体验优化",
-                  "published_at": "2026-12-27T00:00:00Z",
-                  "assets": [
-                    {"name": "CleanGoal-v1.1.0.apk", "browser_download_url": "$base/CleanGoal-v1.1.0.apk", "size": ${apkBytes.size}},
-                    {"name": "SHA256SUMS-v1.1.0.txt", "browser_download_url": "$base/SHA256SUMS-v1.1.0.txt", "size": 87}
-                  ]
+                  "tag_name": "v1.2.0",
+                  "name": "v1.2.0",
+                  "html_url": "https://example.invalid/releases/v1.2.0",
+                  "body": "数据源可配置化与浏览器更新检查",
+                  "published_at": "2026-12-29T00:00:00Z"
                 }
             """.trimIndent()
 
@@ -233,39 +223,31 @@ class CleanGoalUiContractsTest {
                 override fun dispatch(request: okhttp3.mockwebserver.RecordedRequest): MockResponse =
                     when (request.path.orEmpty()) {
                         "/latest" -> MockResponse().setResponseCode(200).setBody(releaseBody)
-                        "/SHA256SUMS-v1.1.0.txt" -> MockResponse().setResponseCode(200).setBody("$sha *CleanGoal-v1.1.0.apk\n")
-                        "/CleanGoal-v1.1.0.apk" -> MockResponse().setResponseCode(200).setBody(Buffer().write(apkBytes))
                         else -> MockResponse().setResponseCode(404)
                     }
             }
 
             val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-            val client = OkHttpClient()
             val manager = UpdateSessionManager(
-                updateChecker = UpdateChecker(client = client, latestReleaseUrl = "$base/latest"),
-                downloader = ApkDownloader(client = client, destDir = File(tempFolder.root, "ui_updates")),
+                updateChecker = UpdateChecker(client = OkHttpClient(), latestReleaseUrl = "$base/latest"),
                 scope = scope,
             )
 
             try {
                 composeTestRule.setContent {
                     MaterialTheme {
-                        UpdateCheckRow(sessionManager = manager, currentVersion = "1.0.5")
+                        UpdateCheckRow(sessionManager = manager, currentVersion = "1.1.1")
                     }
                 }
                 composeTestRule.onNodeWithText("检查更新").performClick()
                 composeTestRule.waitUntil(15_000) {
-                    composeTestRule.onAllNodesWithText("立即下载安装").fetchSemanticsNodes().isNotEmpty()
+                    composeTestRule.onAllNodesWithText("浏览器打开").fetchSemanticsNodes().isNotEmpty()
                 }
-                composeTestRule.onNodeWithText("远端版本：v1.1.0").assertIsDisplayed()
-                composeTestRule.onNodeWithText("立即下载安装").performClick()
-                composeTestRule.waitUntil(30_000) {
-                    composeTestRule.onAllNodesWithText("安装包已下载完成").fetchSemanticsNodes().isNotEmpty()
-                }
-                composeTestRule.onNodeWithText("SHA-256 完整性校验通过，可放心安装").assertIsDisplayed()
+                composeTestRule.onNodeWithText("远端版本：v1.2.0").assertIsDisplayed()
+                composeTestRule.onNodeWithText("浏览器打开").assertIsDisplayed()
                 composeTestRule.runOnIdle { manager.dismissDialog() }
                 composeTestRule.waitForIdle()
-                composeTestRule.onAllNodesWithText("安装包已下载完成").assertCountEquals(0)
+                composeTestRule.onAllNodesWithText("浏览器打开").assertCountEquals(0)
             } finally {
                 manager.close()
                 scope.cancel()

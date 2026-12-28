@@ -1,5 +1,7 @@
 package com.cleangoal.app.core.preferences
 
+import com.cleangoal.app.core.network.DataSourceEndpoints
+
 enum class ThemeMode {
     SYSTEM,
     LIGHT,
@@ -124,9 +126,22 @@ data class UserPreferences(
     val primaryTeamName: String? = null,
     val primaryTeamLogoUrl: String? = null,
     val autoHideTopBarOnScroll: Boolean = true,
+    val dataSourceFeedBaseUrl: String = "",
+    val dataSourceStatsBaseUrl: String = "",
+    val dataSourceWebBaseUrl: String = "",
 ) {
     val hasPrimaryTeam: Boolean
         get() = !primaryTeamId.isNullOrBlank() && !primaryTeamName.isNullOrBlank()
+
+    val dataSourceEndpoints: DataSourceEndpoints
+        get() = DataSourceEndpoints(
+            feedBaseUrl = dataSourceFeedBaseUrl,
+            statsBaseUrl = dataSourceStatsBaseUrl,
+            webBaseUrl = dataSourceWebBaseUrl,
+        )
+
+    val isDataSourceConfigured: Boolean
+        get() = dataSourceEndpoints.isConfigured
 
     companion object {
         const val MIN_FONT_SCALE = 0.85f
