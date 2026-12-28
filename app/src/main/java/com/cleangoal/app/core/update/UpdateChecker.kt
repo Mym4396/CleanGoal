@@ -204,17 +204,24 @@ class UpdateChecker(
         }.orEmpty()
 
         val apkAsset = assets
-            .filter { (name, url, _) -> name.endsWith(".apk", ignoreCase = true) && url.startsWith("http") }
+            .filter { (name, url, _) ->
+                name.endsWith(".apk", ignoreCase = true) && isAllowedUpdateDownloadUrl(url)
+            }
             .sortedByDescending { (name, _, _) -> name.startsWith("CleanGoal", ignoreCase = true) }
             .firstOrNull()
         val sumsAsset = assets
             .filter { (name, url, _) ->
                 (name.startsWith("SHA256SUMS", ignoreCase = true) || name.endsWith(".sha256", ignoreCase = true)) &&
-                    url.startsWith("http")
+                    isAllowedUpdateDownloadUrl(url)
             }
             .firstOrNull()
 
-        val htmlUrl = stringField("html_url").ifBlank { RELEASES_PAGE_URL }
+        val rawHtmlUrl = stringField("html_url")
+        val htmlUrl = if (rawHtmlUrl.startsWith("https://", ignoreCase = true)) {
+            rawHtmlUrl
+        } else {
+            RELEASES_PAGE_URL
+        }
         return ReleaseInfo(
             tagName = tagName,
             name = stringField("name"),

@@ -79,43 +79,43 @@ object CleanGoalMotion {
         )
     }
 
-    /** Shared-axis X push transition when entering a detail or secondary screen. */
+    /**
+     * Coupled detail push/pop uses one shared spec and exact full-width tiling: the incoming and
+     * outgoing rects touch edge-to-edge at every frame for ANY curve, leaving neither a background
+     * gap nor draw-order overlap. Push and pop are literal time-reversals (mirrored offsets, same
+     * duration and easing) so entering and leaving a detail feel like the exact same motion reversed,
+     * and predictive-back gesture seeking scrubs both sides in lockstep.
+     */
+    private val detailSlideSpec = tween<IntOffset>(
+        durationMillis = 280,
+        easing = EmphasizedDecelerate,
+    )
+
+    /** Push enter: new detail page slides in from the right edge (+W -> 0). */
     fun detailPushEnter(): EnterTransition =
         slideInHorizontally(
-            animationSpec = tween<IntOffset>(durationMillis = 300, easing = EmphasizedDecelerate),
-            initialOffsetX = { fullWidth -> (fullWidth * 0.16f).toInt() },
-        ) + fadeIn(
-            animationSpec = effectsEnter(durationMillis = 240),
+            animationSpec = detailSlideSpec,
+            initialOffsetX = { fullWidth -> fullWidth },
         )
 
+    /** Push exit: outgoing screen recedes to the left edge (0 -> -W), touching the incoming page. */
     fun detailPushExit(): ExitTransition =
         slideOutHorizontally(
-            animationSpec = tween<IntOffset>(durationMillis = 260, easing = EmphasizedDecelerate),
-            targetOffsetX = { fullWidth -> -(fullWidth * 0.06f).toInt() },
-        ) + scaleOut(
-            targetScale = 0.965f,
-            animationSpec = effectsEnter(durationMillis = 260),
-        ) + fadeOut(
-            animationSpec = effectsExit(durationMillis = 200),
+            animationSpec = detailSlideSpec,
+            targetOffsetX = { fullWidth -> -fullWidth },
         )
 
-    /** Inverse shared-axis X pop transition when navigating back from a detail screen. */
+    /** Pop enter (mirror of [detailPushExit]): returning screen slides back from left (-W -> 0). */
     fun detailPopEnter(): EnterTransition =
         slideInHorizontally(
-            animationSpec = tween<IntOffset>(durationMillis = 280, easing = EmphasizedDecelerate),
-            initialOffsetX = { fullWidth -> -(fullWidth * 0.06f).toInt() },
-        ) + scaleIn(
-            initialScale = 0.965f,
-            animationSpec = effectsEnter(durationMillis = 280),
-        ) + fadeIn(
-            animationSpec = effectsEnter(durationMillis = 220),
+            animationSpec = detailSlideSpec,
+            initialOffsetX = { fullWidth -> -fullWidth },
         )
 
+    /** Pop exit (mirror of [detailPushEnter]): detail slides out to the right (0 -> +W). */
     fun detailPopExit(): ExitTransition =
         slideOutHorizontally(
-            animationSpec = tween<IntOffset>(durationMillis = 220, easing = EmphasizedAccelerate),
-            targetOffsetX = { fullWidth -> (fullWidth * 0.18f).toInt() },
-        ) + fadeOut(
-            animationSpec = effectsExit(durationMillis = 180),
+            animationSpec = detailSlideSpec,
+            targetOffsetX = { fullWidth -> fullWidth },
         )
 }

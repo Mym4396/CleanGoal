@@ -2,7 +2,14 @@ package com.cleangoal.app.core
 
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.unit.Velocity
 import com.cleangoal.app.core.ui.FloatingNavBarScrollController
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -10,11 +17,16 @@ import org.junit.Test
 class FloatingNavBarScrollControllerTest {
 
     private fun newController(
+        followFinger: Boolean = false,
         hideThresholdPx: Float = 80f,
         showThresholdPx: Float = 40f,
+        hideRangePx: Float = 200f,
     ) = FloatingNavBarScrollController(
+        followFinger = followFinger,
+        hideRangePx = hideRangePx,
         hideThresholdPx = hideThresholdPx,
         showThresholdPx = showThresholdPx,
+        scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined),
     )
 
     private fun postScroll(
@@ -55,7 +67,6 @@ class FloatingNavBarScrollControllerTest {
         val controller = newController(hideThresholdPx = 80f, showThresholdPx = 40f)
         postScroll(controller, consumedY = -70f)
         postScroll(controller, consumedY = 10f)
-        // Reversing resets accumulatedDy to +10f, then scrolling down -70f yields -60f (< -80f).
         postScroll(controller, consumedY = -70f)
         assertTrue(controller.isVisible)
 
@@ -100,5 +111,112 @@ class FloatingNavBarScrollControllerTest {
 
         postScroll(controller, consumedY = -500f)
         assertTrue(controller.isVisible)
+    }
+
+    @Test
+    fun followFinger_mode_tracksScrollProportionallyInsteadOfThresholdJump() {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+        val controller = FloatingNavBarScrollController(
+            followFinger = true,
+            hideRangePx = 200f,
+            hideThresholdPx = 80f,
+            showThresholdPx = 40f,
+            scope = scope,
+        )
+        try {
+            postScroll(controller, consumedY = -50f)
+            assertEquals(0.25f, controller.hideProgress, 0.0001f)
+            assertTrue(controller.isVisible)
+
+            postScroll(controller, consumedY = -40f)
+            assertEquals(0.45f, controller.hideProgress, 0.0001f)
+            assertTrue(controller.isVisible)
+
+            postScroll(controller, consumedY = -60f)
+            assertEquals(0.75f, controller.hideProgress, 0.0001f)
+            assertFalse(controller.isVisible)
+
+            // Pulling down reveals proportionally.
+            postScroll(controller, consumedY = 50f)
+            assertEquals(0.5f, controller.hideProgress, 0.0001f)
+
+            // Top overscroll pull-down also reveals even when list consumes nothing.
+            postScroll(controller, consumedY = 0f, availableY = 60f)
+            assertEquals(0.2f, controller.hideProgress, 0.0001f)
+
+            // Pure horizontal / unconsumed upward drag (consumed.y == 0, available.y < 0) never hides dock.
+            postScroll(controller, consumedY = 0f, availableY = -400f)
+            assertEquals(0.2f, controller.hideProgress, 0.0001f)
+        } finally {
+            scope.cancel()
+        }
+    }
+
+    @Test
+    fun followFinger_unscrollableFling_doesNotHideVisibleDock() = runBlocking {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+        val controller = FloatingNavBarScrollController(
+            followFinger = true,
+            hideRangePx = 200f,
+            hideThresholdPx = 80f,
+            showThresholdPx = 40f,
+            scope = scope,
+        )
+        try {
+            controller.nestedScrollConnection.onPreFling(Velocity(x = 0f, y = -600f))
+            assertEquals(0f, controller.hideProgress, 0.0001f)
+            assertTrue(controller.isVisible)
+        } finally {
+            scope.cancel()
+        }
+    }
+
+    @Test
+    fun followFinger_horizontalDiagonalFling_doesNotHideDock() = runBlocking {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+        val controller = FloatingNavBarScrollController(
+            followFinger = true,
+            hideRangePx = 200f,
+            hideThresholdPx = 80f,
+            showThresholdPx = 40f,
+            scope = scope,
+        )
+        try {
+            controller.nestedScrollConnection.onPreFling(Velocity(x = -1200f, y = -250f))
+            assertEquals(0f, controller.hideProgress, 0.0001f)
+            assertTrue(controller.isVisible)
+        } finally {
+            scope.cancel()
+        }
+    }
+
+    @Test
+    fun followFinger_newScrollInput_cancelsPendingSettleAndTracksFinger() = runBlocking {
+        val frameClock = object : androidx.compose.runtime.MonotonicFrameClock {
+            override suspend fun <R> withFrameNanos(onFrame: (frameTimeNanos: Long) -> R): R {
+                kotlinx.coroutines.awaitCancellation()
+            }
+        }
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined + frameClock)
+        val controller = FloatingNavBarScrollController(
+            followFinger = true,
+            hideRangePx = 200f,
+            hideThresholdPx = 80f,
+            showThresholdPx = 40f,
+            scope = scope,
+        )
+        try {
+            postScroll(controller, consumedY = -100f)
+            assertEquals(0.5f, controller.hideProgress, 0.0001f)
+
+            controller.nestedScrollConnection.onPreFling(Velocity(x = 0f, y = -800f))
+
+            postScroll(controller, consumedY = 40f)
+            assertTrue(controller.hideProgress < 0.5f)
+            assertEquals(0.3f, controller.hideProgress, 0.0001f)
+            assertTrue(controller.isVisible)
+        } finally {
+            scope.cancel()
+        }
     }
 }

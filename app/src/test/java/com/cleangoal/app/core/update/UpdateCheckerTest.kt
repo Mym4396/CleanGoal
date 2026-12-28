@@ -250,4 +250,35 @@ class UpdateCheckerTest {
         val longSummary = formatReleaseNotesSummary("甲".repeat(600), maxLength = 400)
         assertEquals(400, longSummary.length)
     }
+
+    @Test
+    fun fetchLatestRelease_fallsBackForNonHttpsHtmlUrlAndIgnoresNonHttpsAssets() = runTest {
+        val payload = """
+            {
+              "tag_name": "v1.1.1",
+              "name": "CleanGoal v1.1.1",
+              "html_url": "javascript:alert(1)",
+              "body": "安全校验测试",
+              "published_at": "2026-12-28T00:00:00Z",
+              "assets": [
+                {
+                  "name": "CleanGoal-v1.1.1.apk",
+                  "browser_download_url": "http://example.invalid/CleanGoal-v1.1.1.apk",
+                  "size": 1024
+                },
+                {
+                  "name": "SHA256SUMS-v1.1.1.txt",
+                  "browser_download_url": "http://example.invalid/SHA256SUMS-v1.1.1.txt",
+                  "size": 80
+                }
+              ]
+            }
+        """.trimIndent()
+        server.enqueue(MockResponse().setResponseCode(200).setBody(payload))
+
+        val release = createChecker().fetchLatestRelease().getOrThrow()
+        assertEquals(UpdateChecker.RELEASES_PAGE_URL, release.htmlUrl)
+        assertEquals(null, release.apkDownloadUrl)
+        assertEquals(null, release.sha256SumsUrl)
+    }
 }

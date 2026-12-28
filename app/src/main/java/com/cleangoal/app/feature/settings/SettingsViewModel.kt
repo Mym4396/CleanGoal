@@ -112,7 +112,7 @@ class SettingsViewModel(
     fun setAppIconStyle(style: AppIconStyle) {
         viewModelScope.launch {
             preferencesRepository.setAppIconStyle(style)
-            cacheState.update { it.copy(statusMessage = "桌面图标已切换为「${style.displayName}」，返回桌面后生效") }
+            cacheState.update { it.copy(statusMessage = "桌面图标已设为「${style.displayName}」，离开应用后自动生效") }
         }
     }
 

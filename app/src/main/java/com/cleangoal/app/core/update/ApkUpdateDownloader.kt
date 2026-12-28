@@ -49,6 +49,16 @@ class ApkDownloadException(
 
 private val HEX64_REGEX = Regex("""^([0-9a-fA-F]{64})\s+\*?(.*)$""")
 private val SAFE_TAG_REGEX = Regex("""[^A-Za-z0-9._-]""")
+private val CANONICAL_APK_NAME_REGEX = Regex("""^CleanGoal-[A-Za-z0-9._-]+\.apk$""")
+
+internal fun isAllowedUpdateDownloadUrl(url: String): Boolean {
+    val lower = url.trim().lowercase(Locale.US)
+    if (lower.startsWith("https://")) return true
+    return lower.startsWith("http://127.0.0.1:") ||
+        lower.startsWith("http://127.0.0.1/") ||
+        lower.startsWith("http://localhost:") ||
+        lower.startsWith("http://localhost/")
+}
 
 /** Deterministic, path-traversal-free local filename derived from the release tag. */
 fun safeApkFileName(tagName: String): String {
@@ -165,12 +175,11 @@ class ApkDownloader(
         val coroutineContext = currentCoroutineContext()
         val partFile = File(destDir, ".download-${System.currentTimeMillis()}.part")
         try {
-            val lowerUrl = apkUrl.trim().lowercase(Locale.US)
-            val isLoopbackHttp = lowerUrl.startsWith("http://127.0.0.1:") ||
-                lowerUrl.startsWith("http://127.0.0.1/") ||
-                lowerUrl.startsWith("http://localhost:")
-            if (!lowerUrl.startsWith("https://") && !isLoopbackHttp) {
+            if (!isAllowedUpdateDownloadUrl(apkUrl)) {
                 throw ApkDownloadException("下载地址必须使用 HTTPS 安全连接")
+            }
+            if (!sha256SumsUrl.isNullOrBlank() && !isAllowedUpdateDownloadUrl(sha256SumsUrl)) {
+                throw ApkDownloadException("校验文件地址必须使用 HTTPS 安全连接")
             }
 
             val localName = safeApkFileName(
@@ -179,9 +188,9 @@ class ApkDownloader(
                     ?.takeIf { it.isNotBlank() }
                     ?: "latest",
             )
-            // Prefer the release tag inside expectedFileName when it already is CleanGoal-*.apk.
+            // Keep release filenames matching CleanGoal-*.apk so cleanupStaleUpdateFiles can always prune them.
             val targetFile = if (!expectedFileName.isNullOrBlank() &&
-                expectedFileName.matches(Regex("""^[A-Za-z0-9._-]+\.apk$"""))
+                CANONICAL_APK_NAME_REGEX.matches(expectedFileName)
             ) {
                 File(destDir, expectedFileName)
             } else {
@@ -190,6 +199,11 @@ class ApkDownloader(
 
             if (!destDir.exists() && !destDir.mkdirs()) {
                 throw ApkDownloadException("无法创建更新下载目录")
+            }
+            val canonicalDir = destDir.canonicalFile
+            val canonicalTarget = targetFile.canonicalFile
+            if (canonicalTarget.parentFile != canonicalDir) {
+                throw ApkDownloadException("无效的安装包文件名")
             }
 
             val expectedHash: String? = if (!sha256SumsUrl.isNullOrBlank()) {
@@ -320,6 +334,12 @@ class ApkDownloader(
                 }
 
                 if (!coroutineContext.isActive) throw CancellationException("Download cancelled")
+                if (copied <= 0L) {
+                    throw ApkDownloadException("下载的安装包为空，请重试")
+                }
+                if (totalBytes > 0L && copied != totalBytes) {
+                    throw ApkDownloadException("安装包下载不完整，请重试")
+                }
                 return copied to sha256HexString(digest.digest())
             }
         } finally {

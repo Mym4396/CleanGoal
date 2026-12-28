@@ -244,4 +244,32 @@ class ApkUpdateDownloaderTest {
         assertEquals("正在连接下载服务器…", formatDownloadStatus(ApkDownloadProgress(0L, 5_000L)))
         assertNotNull(formatByteSize(0L))
     }
+
+    @Test
+    fun downloadApk_rejectsNonHttpsSha256SumsUrl() = runTest {
+        val destDir = File(tempFolder.root, "sums_https_check")
+        val result = newDownloader(destDir).downloadApk(
+            apkUrl = server.url("/apk/clean.apk").toString(),
+            expectedFileName = "CleanGoal-v1.0.4.apk",
+            sha256SumsUrl = "http://example.invalid/SHA256SUMS.txt",
+        )
+        assertTrue(result.isFailure)
+        assertTrue(result.exceptionOrNull() is ApkDownloadException)
+        assertEquals(0, server.requestCount)
+    }
+
+    @Test
+    fun downloadApk_rejectsEmptyOrTruncatedResponse() = runTest {
+        val destDir = File(tempFolder.root, "empty_check")
+        server.enqueue(MockResponse().setResponseCode(200).setBody(""))
+        val result = newDownloader(destDir).downloadApk(
+            apkUrl = server.url("/apk/empty.apk").toString(),
+            expectedFileName = "CleanGoal-v1.0.4.apk",
+            sha256SumsUrl = null,
+        )
+        assertTrue(result.isFailure)
+        assertTrue(result.exceptionOrNull() is ApkDownloadException)
+        assertFalse(File(destDir, "CleanGoal-v1.0.4.apk").exists())
+        assertFalse(destDir.listFiles().orEmpty().any { it.name.endsWith(".part") })
+    }
 }

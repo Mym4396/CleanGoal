@@ -158,7 +158,7 @@ fun ArticleDetailScreen(
         derivedStateOf { listState.firstVisibleItemIndex > 0 }
     }
     val readingHazeState = remember { HazeState() }
-    val readingScrollController = rememberFloatingNavBarScrollController()
+    val readingScrollController = rememberFloatingNavBarScrollController(followFinger = false)
     val density = LocalDensity.current
     val maxReadingDockOffsetPx = with(density) { 104.dp.toPx() }
     val readingBarHideProgress by animateFloatAsState(

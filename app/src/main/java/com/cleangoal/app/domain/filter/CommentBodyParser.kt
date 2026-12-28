@@ -15,7 +15,7 @@ sealed interface CommentBodySegment {
 }
 
 /**
- * Pure Kotlin parser for Dongqiudi comment bodies and quotes.
+ * Pure Kotlin parser for HTML comment bodies and quotes.
  *
  * - Inline emoji and line breaks arrive in `content` as HTML fragments:
  *   `<img src="https://..." class="face" />` and `<br/>` (sometimes `<br><br/>`), with the

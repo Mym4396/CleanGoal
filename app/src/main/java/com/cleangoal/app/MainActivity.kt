@@ -1,10 +1,12 @@
 package com.cleangoal.app
 
+import android.content.res.Configuration
+import android.graphics.drawable.ColorDrawable
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
@@ -33,10 +35,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavDestination
 import androidx.navigation.NavDestination.Companion.hasRoute
@@ -47,8 +52,9 @@ import androidx.navigation.compose.rememberNavController
 import com.cleangoal.app.core.navigation.Routes
 import com.cleangoal.app.core.preferences.AppIconStyle
 import com.cleangoal.app.core.preferences.DockBackdropStyle
-import com.cleangoal.app.core.preferences.UserPreferences
+import com.cleangoal.app.core.preferences.ThemeMode
 import com.cleangoal.app.core.theme.CleanGoalTheme
+import com.cleangoal.app.core.theme.colorSchemeForPalette
 import com.cleangoal.app.core.ui.FloatingNavTab
 import com.cleangoal.app.core.ui.FrostedFloatingNavBar
 import com.cleangoal.app.core.ui.LocalAppIconStyle
@@ -59,6 +65,7 @@ import com.cleangoal.app.core.ui.LocalFloatingNavBarScrollController
 import com.cleangoal.app.core.ui.LocalHazeState
 import com.cleangoal.app.core.ui.CleanGoalMotion
 import com.cleangoal.app.core.ui.applyHighRefreshRate
+import com.cleangoal.app.core.ui.convergePendingIconOnStop
 import com.cleangoal.app.core.ui.rememberFloatingNavBarScrollController
 import com.cleangoal.app.data.di.DataContainer
 import com.cleangoal.app.feature.matches.matchFeatureGraph
@@ -71,14 +78,39 @@ class MainActivity : ComponentActivity() {
     private var highRefreshRateEnabled: Boolean = true
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        installSplashScreen()
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         applyHighRefreshRate(highRefreshRateEnabled)
 
         val app = application as CleanGoalApp
+        // Window background & status bar icon contrast match the resolved initial theme before first draw.
+        val initialDark = when (app.initialPreferences.themeMode) {
+            ThemeMode.SYSTEM -> {
+                (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
+                    Configuration.UI_MODE_NIGHT_YES
+            }
+            ThemeMode.LIGHT -> false
+            ThemeMode.OLED_DARK -> true
+        }
+        val initialBgColor = if (initialDark && app.initialPreferences.oledPureBlack) {
+            0xFF000000.toInt()
+        } else {
+            colorSchemeForPalette(
+                palette = app.initialPreferences.colorPalette,
+                isDark = initialDark,
+                oledPureBlack = app.initialPreferences.oledPureBlack,
+            ).background.toArgb()
+        }
+        window.setBackgroundDrawable(ColorDrawable(initialBgColor))
+        WindowCompat.getInsetsController(window, window.decorView).apply {
+            isAppearanceLightStatusBars = !initialDark
+            isAppearanceLightNavigationBars = !initialDark
+        }
+
         setContent {
             val prefs by app.coreContainer.preferencesRepository.preferences
-                .collectAsStateWithLifecycle(initialValue = UserPreferences())
+                .collectAsStateWithLifecycle(initialValue = app.initialPreferences)
 
             LaunchedEffect(prefs.highRefreshRate) {
                 highRefreshRateEnabled = prefs.highRefreshRate
@@ -111,6 +143,13 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         applyHighRefreshRate(highRefreshRateEnabled)
+    }
+
+    override fun onStop() {
+        super.onStop()
+        if (!isChangingConfigurations) {
+            convergePendingIconOnStop(applicationContext)
+        }
     }
 }
 
@@ -193,11 +232,11 @@ private fun CleanGoalRootShell(
     }
 
     val showBottomBar = selectedTabIndex >= 0
-    val dockVisible = showBottomBar && scrollController.isVisible
-    val dockHideProgress by animateFloatAsState(
-        targetValue = if (dockVisible) 0f else 1f,
-        animationSpec = CleanGoalMotion.SpatialFastFloat,
-        label = "dock_hide_progress",
+    val dockHideProgress = if (showBottomBar) scrollController.hideProgress else 1f
+    val animatedSurfaceColor by animateColorAsState(
+        targetValue = MaterialTheme.colorScheme.background,
+        animationSpec = CleanGoalMotion.effectsEnter(durationMillis = 200),
+        label = "root_surface_bg",
     )
 
     CompositionLocalProvider(
@@ -210,7 +249,7 @@ private fun CleanGoalRootShell(
     ) {
         Surface(
             modifier = Modifier.fillMaxSize(),
-            color = MaterialTheme.colorScheme.background,
+            color = animatedSurfaceColor,
         ) {
             Box(modifier = Modifier.fillMaxSize()) {
                 // Sibling backdrop source: keep hazeSource stable while observing nested scroll.

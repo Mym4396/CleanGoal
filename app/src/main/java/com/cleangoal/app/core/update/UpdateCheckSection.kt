@@ -27,6 +27,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -68,6 +69,14 @@ fun UpdateCheckRow(
     var waitingForInstallPermission by rememberSaveable { mutableStateOf(false) }
     var permissionHint by rememberSaveable { mutableStateOf(false) }
     var installLaunchError by rememberSaveable { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(session.dialog) {
+        if (session.dialog !is UpdateDialogState.Downloaded) {
+            waitingForInstallPermission = false
+            permissionHint = false
+            installLaunchError = null
+        }
+    }
 
     val attemptInstall: (DownloadedApk) -> Unit = { apk ->
         installLaunchError = null
@@ -388,9 +397,10 @@ private fun formatVersionLabel(tagName: String): String {
 }
 
 private fun openReleaseInBrowser(context: Context, url: String) {
-    if (url.isBlank()) return
+    val trimmed = url.trim()
+    if (!trimmed.startsWith("https://", ignoreCase = true)) return
     runCatching {
-        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
+        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(trimmed)).apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
         context.startActivity(intent)
