@@ -1,2 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<full-backup-content />
+<full-backup-content>
+    <!-- Preserve DataStore preferences, atomic data-source backup mirror, Room DB, and search prefs. -->
+    <include domain="file" path="." />
+    <include domain="database" path="." />
+    <include domain="sharedpref" path="." />
+    <!-- Legacy downloaded update APKs (pre-v1.2.0) should never be backed up. -->
+    <exclude domain="file" path="updates/" />
+</full-backup-content>

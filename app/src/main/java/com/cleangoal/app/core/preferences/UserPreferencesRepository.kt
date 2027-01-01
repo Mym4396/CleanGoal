@@ -2,6 +2,7 @@ package com.cleangoal.app.core.preferences
 
 import android.content.Context
 import androidx.datastore.core.DataStore
+import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
@@ -11,17 +12,23 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.cleangoal.app.core.network.DataSourceEndpoints
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
 import java.io.IOException
 
 private val Context.cleanGoalPreferencesDataStore: DataStore<Preferences> by preferencesDataStore(
     name = "cleangoal_user_preferences",
+    corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() },
 )
 
 class UserPreferencesRepository(
     private val dataStore: DataStore<Preferences>,
+    private val dataSourceBackupStore: DataSourceBackupStore? = null,
 ) {
     private object Keys {
         val THEME_MODE = stringPreferencesKey("theme_mode")
@@ -93,6 +100,16 @@ class UserPreferencesRepository(
                 ?.filter { it.isNotEmpty() }
                 ?: emptyList()
 
+            val rawDataSource = extractDataSourceEndpoints(prefs)
+            val effectiveDataSource = if (rawDataSource.isConfigured) {
+                rawDataSource
+            } else {
+                runCatching { dataSourceBackupStore?.read() }
+                    .getOrNull()
+                    ?.takeIf { it.isConfigured }
+                    ?: rawDataSource
+            }
+
             UserPreferences(
                 themeMode = themeMode,
                 dynamicColor = prefs[Keys.DYNAMIC_COLOR] ?: true,
@@ -116,9 +133,9 @@ class UserPreferencesRepository(
                 primaryTeamName = prefs[Keys.PRIMARY_TEAM_NAME]?.takeIf { it.isNotBlank() },
                 primaryTeamLogoUrl = prefs[Keys.PRIMARY_TEAM_LOGO_URL]?.takeIf { it.isNotBlank() },
                 autoHideTopBarOnScroll = prefs[Keys.AUTO_HIDE_TOP_BAR_ON_SCROLL] ?: true,
-                dataSourceFeedBaseUrl = prefs[Keys.DATA_SOURCE_FEED_BASE_URL].orEmpty(),
-                dataSourceStatsBaseUrl = prefs[Keys.DATA_SOURCE_STATS_BASE_URL].orEmpty(),
-                dataSourceWebBaseUrl = prefs[Keys.DATA_SOURCE_WEB_BASE_URL].orEmpty(),
+                dataSourceFeedBaseUrl = effectiveDataSource.feedBaseUrl,
+                dataSourceStatsBaseUrl = effectiveDataSource.statsBaseUrl,
+                dataSourceWebBaseUrl = effectiveDataSource.webBaseUrl,
             )
         }
 
@@ -229,27 +246,131 @@ class UserPreferencesRepository(
     }
 
     suspend fun setDataSourceEndpoints(endpoints: DataSourceEndpoints) {
-        dataStore.edit { prefs ->
-            prefs[Keys.DATA_SOURCE_FEED_BASE_URL] = endpoints.feedBaseUrl.trim()
-            prefs[Keys.DATA_SOURCE_STATS_BASE_URL] = endpoints.statsBaseUrl.trim()
-            prefs[Keys.DATA_SOURCE_WEB_BASE_URL] = endpoints.webBaseUrl.trim()
+        val normalized = DataSourceEndpoints(
+            feedBaseUrl = endpoints.feedBaseUrl.trim(),
+            statsBaseUrl = endpoints.statsBaseUrl.trim(),
+            webBaseUrl = endpoints.webBaseUrl.trim(),
+        )
+        withContext(NonCancellable) {
+            dataStore.edit { prefs ->
+                prefs[Keys.DATA_SOURCE_FEED_BASE_URL] = normalized.feedBaseUrl
+                prefs[Keys.DATA_SOURCE_STATS_BASE_URL] = normalized.statsBaseUrl
+                prefs[Keys.DATA_SOURCE_WEB_BASE_URL] = normalized.webBaseUrl
+            }
+            withContext(Dispatchers.IO) {
+                runCatching {
+                    if (normalized.isConfigured) {
+                        dataSourceBackupStore?.write(normalized)
+                    } else {
+                        dataSourceBackupStore?.clear()
+                    }
+                }
+            }
         }
     }
 
     suspend fun clearDataSourceEndpoints() {
-        dataStore.edit { prefs ->
-            prefs.remove(Keys.DATA_SOURCE_FEED_BASE_URL)
-            prefs.remove(Keys.DATA_SOURCE_STATS_BASE_URL)
-            prefs.remove(Keys.DATA_SOURCE_WEB_BASE_URL)
+        withContext(NonCancellable) {
+            withContext(Dispatchers.IO) {
+                runCatching { dataSourceBackupStore?.clear() }
+            }
+            dataStore.edit { prefs ->
+                prefs.remove(Keys.DATA_SOURCE_FEED_BASE_URL)
+                prefs.remove(Keys.DATA_SOURCE_STATS_BASE_URL)
+                prefs.remove(Keys.DATA_SOURCE_WEB_BASE_URL)
+            }
         }
     }
 
-    suspend fun resetToDefaults() {
-        dataStore.edit { it.clear() }
+    /**
+     * Reconciles DataStore and [dataSourceBackupStore] during cold start / version upgrade:
+     * - If DataStore has valid endpoints (e.g. upgraded from v1.2.0), backfills the backup mirror.
+     * - If DataStore is empty/corrupted while the mirror has valid endpoints, restores them into DataStore.
+     */
+    suspend fun restoreOrSyncDataSourceEndpoints(): DataSourceEndpoints {
+        val rawPrefs = runCatching {
+            dataStore.data
+                .catch { exception ->
+                    if (exception is IOException) {
+                        emit(emptyPreferences())
+                    } else {
+                        throw exception
+                    }
+                }
+                .first()
+        }.getOrDefault(emptyPreferences())
+
+        val fromDataStore = extractDataSourceEndpoints(rawPrefs)
+        val fromMirror = withContext(Dispatchers.IO) {
+            runCatching { dataSourceBackupStore?.read() }.getOrNull()
+        }
+
+        return when {
+            fromDataStore.isConfigured -> {
+                if (fromMirror != fromDataStore) {
+                    withContext(NonCancellable + Dispatchers.IO) {
+                        runCatching { dataSourceBackupStore?.write(fromDataStore) }
+                    }
+                }
+                fromDataStore
+            }
+            fromMirror != null && fromMirror.isConfigured -> {
+                withContext(NonCancellable) {
+                    runCatching {
+                        dataStore.edit { prefs ->
+                            prefs[Keys.DATA_SOURCE_FEED_BASE_URL] = fromMirror.feedBaseUrl
+                            prefs[Keys.DATA_SOURCE_STATS_BASE_URL] = fromMirror.statsBaseUrl
+                            prefs[Keys.DATA_SOURCE_WEB_BASE_URL] = fromMirror.webBaseUrl
+                        }
+                    }
+                }
+                fromMirror
+            }
+            else -> DataSourceEndpoints()
+        }
     }
 
+    suspend fun resetToDefaults(preserveDataSource: Boolean = true) {
+        withContext(NonCancellable) {
+            if (preserveDataSource) {
+                dataStore.edit { prefs ->
+                    val savedFeed = prefs[Keys.DATA_SOURCE_FEED_BASE_URL]
+                    val savedStats = prefs[Keys.DATA_SOURCE_STATS_BASE_URL]
+                    val savedWeb = prefs[Keys.DATA_SOURCE_WEB_BASE_URL]
+                    prefs.clear()
+                    if (!savedFeed.isNullOrBlank()) {
+                        prefs[Keys.DATA_SOURCE_FEED_BASE_URL] = savedFeed
+                    }
+                    if (!savedStats.isNullOrBlank()) {
+                        prefs[Keys.DATA_SOURCE_STATS_BASE_URL] = savedStats
+                    }
+                    if (!savedWeb.isNullOrBlank()) {
+                        prefs[Keys.DATA_SOURCE_WEB_BASE_URL] = savedWeb
+                    }
+                }
+            } else {
+                withContext(Dispatchers.IO) {
+                    runCatching { dataSourceBackupStore?.clear() }
+                }
+                dataStore.edit { it.clear() }
+            }
+        }
+    }
+
+    private fun extractDataSourceEndpoints(prefs: Preferences): DataSourceEndpoints =
+        DataSourceEndpoints(
+            feedBaseUrl = prefs[Keys.DATA_SOURCE_FEED_BASE_URL].orEmpty().trim(),
+            statsBaseUrl = prefs[Keys.DATA_SOURCE_STATS_BASE_URL].orEmpty().trim(),
+            webBaseUrl = prefs[Keys.DATA_SOURCE_WEB_BASE_URL].orEmpty().trim(),
+        )
+
     companion object {
-        fun create(context: Context): UserPreferencesRepository =
-            UserPreferencesRepository(context.applicationContext.cleanGoalPreferencesDataStore)
+        fun create(context: Context): UserPreferencesRepository {
+            val appContext = context.applicationContext
+            return UserPreferencesRepository(
+                dataStore = appContext.cleanGoalPreferencesDataStore,
+                dataSourceBackupStore = FileDataSourceBackupStore.create(appContext),
+            )
+        }
     }
 }

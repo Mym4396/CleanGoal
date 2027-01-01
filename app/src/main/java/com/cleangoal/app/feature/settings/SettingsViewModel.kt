@@ -15,6 +15,9 @@ import com.cleangoal.app.core.preferences.UserPreferences
 import com.cleangoal.app.core.preferences.UserPreferencesRepository
 import com.cleangoal.app.data.di.DataContainer
 import com.cleangoal.app.domain.repository.UserLibraryRepository
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -22,6 +25,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.util.Locale
 
 data class SettingsUiState(
@@ -193,33 +197,52 @@ class SettingsViewModel(
         }
     }
 
-    fun saveDataSourceEndpoints(
+    suspend fun saveDataSourceEndpoints(
         feedRaw: String,
         statsRaw: String,
         webRaw: String,
     ): Result<DataSourceEndpoints> {
-        val result = DataSourceConfig.validateAndBuildEndpoints(
+        val validated = DataSourceConfig.validateAndBuildEndpoints(
             feedRaw = feedRaw,
             statsRaw = statsRaw,
             webRaw = webRaw,
         )
-        result.onSuccess { endpoints ->
-            DataSourceConfig.updateEndpoints(endpoints)
-            onEvictHttpCache()
-            viewModelScope.launch {
+        val endpoints = validated.getOrElse { return Result.failure(it) }
+
+        return try {
+            withContext(NonCancellable) {
                 preferencesRepository.setDataSourceEndpoints(endpoints)
+                DataSourceConfig.updateEndpoints(endpoints)
+                withContext(Dispatchers.IO) {
+                    runCatching { onEvictHttpCache() }
+                }
                 cacheState.update { it.copy(statusMessage = "数据源已保存并生效") }
             }
+            Result.success(endpoints)
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (t: Throwable) {
+            val detail = t.message?.takeIf { it.isNotBlank() }?.let { "：$it" }.orEmpty()
+            Result.failure(IllegalStateException("保存数据源配置失败，请重试$detail", t))
         }
-        return result
     }
 
-    fun clearDataSourceEndpoints() {
-        DataSourceConfig.clearEndpoints()
-        onEvictHttpCache()
-        viewModelScope.launch {
-            preferencesRepository.clearDataSourceEndpoints()
-            cacheState.update { it.copy(statusMessage = "已清空数据源配置") }
+    suspend fun clearDataSourceEndpoints(): Result<Unit> {
+        return try {
+            withContext(NonCancellable) {
+                preferencesRepository.clearDataSourceEndpoints()
+                DataSourceConfig.clearEndpoints()
+                withContext(Dispatchers.IO) {
+                    runCatching { onEvictHttpCache() }
+                }
+                cacheState.update { it.copy(statusMessage = "已清空数据源配置") }
+            }
+            Result.success(Unit)
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (t: Throwable) {
+            val detail = t.message?.takeIf { it.isNotBlank() }?.let { "：$it" }.orEmpty()
+            Result.failure(IllegalStateException("清空数据源配置失败，请重试$detail", t))
         }
     }
 

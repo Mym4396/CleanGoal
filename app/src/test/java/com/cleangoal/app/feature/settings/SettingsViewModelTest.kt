@@ -1,26 +1,41 @@
 package com.cleangoal.app.feature.settings
 
+import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.datastore.preferences.core.Preferences
 import app.cash.turbine.ReceiveTurbine
 import app.cash.turbine.test
 import com.cleangoal.app.core.database.BookmarkEntity
 import com.cleangoal.app.core.database.FavoriteEntity
 import com.cleangoal.app.core.database.MutedKeywordEntity
 import com.cleangoal.app.core.database.ReadHistoryEntity
+import com.cleangoal.app.core.network.DataSourceConfig
+import com.cleangoal.app.core.network.DataSourceEndpoints
 import com.cleangoal.app.core.preferences.AppColorPalette
 import com.cleangoal.app.core.preferences.AppIconStyle
 import com.cleangoal.app.core.preferences.DockBackdropStyle
 import com.cleangoal.app.core.preferences.FeedCardStyle
+import com.cleangoal.app.core.preferences.FileDataSourceBackupStore
 import com.cleangoal.app.core.preferences.ListDensity
 import com.cleangoal.app.core.preferences.ThemeMode
 import com.cleangoal.app.core.preferences.UserPreferencesRepository
 import com.cleangoal.app.domain.model.ArticleDetail
 import com.cleangoal.app.domain.model.NewsArticle
 import com.cleangoal.app.domain.repository.UserLibraryRepository
+import java.io.File
+import java.io.IOException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -45,11 +60,13 @@ class SettingsViewModelTest {
 
     @Before
     fun setUp() {
+        DataSourceConfig.clearEndpoints()
         Dispatchers.setMain(mainDispatcher)
     }
 
     @After
     fun tearDown() {
+        DataSourceConfig.clearEndpoints()
         Dispatchers.resetMain()
     }
 
@@ -150,6 +167,173 @@ class SettingsViewModelTest {
         assertEquals("2.0 KB", SettingsUiState.formatByteSize(2_048L))
         assertEquals("1.5 MB", SettingsUiState.formatByteSize(1_572_864L))
         assertEquals("1.25 GB", SettingsUiState.formatByteSize(1_342_177_280L))
+    }
+
+    @Test
+    fun saveDataSourceEndpoints_validatesPersistsDurablyUpdatesRuntimeAndEvictsCache() = runTest {
+        val storeFile = tempFolder.newFile("ds_save.preferences_pb")
+        val mirrorFile = File(tempFolder.root, "ds_save_mirror.json")
+        val dataStore = PreferenceDataStoreFactory.create(
+            scope = backgroundScope,
+            produceFile = { storeFile },
+        )
+        val mirrorStore = FileDataSourceBackupStore(mirrorFile)
+        val prefsRepo = UserPreferencesRepository(dataStore, mirrorStore)
+        var evictCount = 0
+        val viewModel = SettingsViewModel(
+            preferencesRepository = prefsRepo,
+            userLibraryRepository = FakeCacheLibraryRepository(0L),
+            onEvictHttpCache = { evictCount++ },
+        )
+
+        // Invalid inputs fail fast without mutating runtime config, storage, or cache.
+        val invalid = viewModel.saveDataSourceEndpoints(
+            feedRaw = "http://insecure.example.test/",
+            statsRaw = "https://stats.example.test/",
+            webRaw = "",
+        )
+        assertTrue(invalid.isFailure)
+        assertFalse(DataSourceConfig.isConfigured)
+        assertFalse(prefsRepo.preferences.first().isDataSourceConfigured)
+        assertNull(mirrorStore.read())
+        assertEquals(0, evictCount)
+
+        // Valid input persists durably BEFORE saveDataSourceEndpoints() returns.
+        val saved = viewModel.saveDataSourceEndpoints(
+            feedRaw = "https://feed.example.test",
+            statsRaw = "https://stats.example.test/api///",
+            webRaw = "https://www.example.test/",
+        ).getOrThrow()
+
+        val expected = DataSourceEndpoints(
+            feedBaseUrl = "https://feed.example.test/",
+            statsBaseUrl = "https://stats.example.test/api/",
+            webBaseUrl = "https://www.example.test",
+        )
+        assertEquals(expected, saved)
+        assertEquals(expected, DataSourceConfig.currentEndpoints())
+        assertEquals(expected, prefsRepo.preferences.first().dataSourceEndpoints)
+        assertEquals(expected, mirrorStore.read())
+        assertEquals(1, evictCount)
+    }
+
+    @Test
+    fun saveDataSourceEndpoints_survivesCallerScopeCancellationDuringInFlightWrite() = runBlocking {
+        val storeFile = tempFolder.newFile("ds_cancel_race.preferences_pb")
+        val mirrorFile = File(tempFolder.root, "ds_cancel_race_mirror.json")
+        val dsScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        try {
+            val backingStore = PreferenceDataStoreFactory.create(
+                scope = dsScope,
+                produceFile = { storeFile },
+            )
+            val enteredWrite = CompletableDeferred<Unit>()
+            val allowWriteFinish = CompletableDeferred<Unit>()
+            val gatedStore = object : DataStore<Preferences> by backingStore {
+                override suspend fun updateData(transform: suspend (t: Preferences) -> Preferences): Preferences {
+                    enteredWrite.complete(Unit)
+                    allowWriteFinish.await()
+                    return backingStore.updateData(transform)
+                }
+            }
+            val mirrorStore = FileDataSourceBackupStore(mirrorFile)
+            val prefsRepo = UserPreferencesRepository(gatedStore, mirrorStore)
+            var evictCount = 0
+            val viewModel = SettingsViewModel(
+                preferencesRepository = prefsRepo,
+                userLibraryRepository = FakeCacheLibraryRepository(0L),
+                onEvictHttpCache = { evictCount++ },
+            )
+
+            // Simulate DataSourceConfigScreen cancelling its scope (e.g. back navigation) mid-write.
+            val callerJob = launch(Dispatchers.Default) {
+                viewModel.saveDataSourceEndpoints(
+                    feedRaw = "https://feed.example.test/",
+                    statsRaw = "https://stats.example.test/",
+                    webRaw = "https://www.example.test",
+                )
+            }
+            enteredWrite.await()
+            callerJob.cancel()
+            allowWriteFinish.complete(Unit)
+            callerJob.join()
+
+            val expected = DataSourceEndpoints(
+                feedBaseUrl = "https://feed.example.test/",
+                statsBaseUrl = "https://stats.example.test/",
+                webBaseUrl = "https://www.example.test",
+            )
+            assertEquals(expected, DataSourceConfig.currentEndpoints())
+            assertEquals(expected, prefsRepo.preferences.first().dataSourceEndpoints)
+            assertEquals(expected, mirrorStore.read())
+            assertEquals(1, evictCount)
+        } finally {
+            dsScope.coroutineContext[Job]?.cancelAndJoin()
+        }
+    }
+
+    @Test
+    fun saveDataSourceEndpoints_returnsFailureAndDoesNotMutateRuntimeWhenDiskWriteFails() = runTest {
+        val storeFile = tempFolder.newFile("ds_io_fail.preferences_pb")
+        val backingStore = PreferenceDataStoreFactory.create(
+            scope = backgroundScope,
+            produceFile = { storeFile },
+        )
+        val failingStore = object : DataStore<Preferences> by backingStore {
+            override suspend fun updateData(transform: suspend (t: Preferences) -> Preferences): Preferences {
+                throw IOException("Simulated disk full")
+            }
+        }
+        val prefsRepo = UserPreferencesRepository(failingStore)
+        var evictCount = 0
+        val viewModel = SettingsViewModel(
+            preferencesRepository = prefsRepo,
+            userLibraryRepository = FakeCacheLibraryRepository(0L),
+            onEvictHttpCache = { evictCount++ },
+        )
+
+        val result = viewModel.saveDataSourceEndpoints(
+            feedRaw = "https://feed.example.test/",
+            statsRaw = "https://stats.example.test/",
+            webRaw = "https://www.example.test",
+        )
+        assertTrue(result.isFailure)
+        assertFalse(DataSourceConfig.isConfigured)
+        assertEquals(0, evictCount)
+    }
+
+    @Test
+    fun clearDataSourceEndpoints_clearsRuntimeDataStoreAndBackupMirror() = runTest {
+        val storeFile = tempFolder.newFile("ds_clear.preferences_pb")
+        val mirrorFile = File(tempFolder.root, "ds_clear_mirror.json")
+        val dataStore = PreferenceDataStoreFactory.create(
+            scope = backgroundScope,
+            produceFile = { storeFile },
+        )
+        val mirrorStore = FileDataSourceBackupStore(mirrorFile)
+        val prefsRepo = UserPreferencesRepository(dataStore, mirrorStore)
+        var evictCount = 0
+        val viewModel = SettingsViewModel(
+            preferencesRepository = prefsRepo,
+            userLibraryRepository = FakeCacheLibraryRepository(0L),
+            onEvictHttpCache = { evictCount++ },
+        )
+
+        viewModel.saveDataSourceEndpoints(
+            feedRaw = "https://feed.example.test/",
+            statsRaw = "https://stats.example.test/",
+            webRaw = "https://www.example.test",
+        ).getOrThrow()
+        assertTrue(DataSourceConfig.isConfigured)
+        assertTrue(mirrorFile.exists())
+
+        val clearResult = viewModel.clearDataSourceEndpoints()
+        assertTrue(clearResult.isSuccess)
+        assertFalse(DataSourceConfig.isConfigured)
+        assertFalse(prefsRepo.preferences.first().isDataSourceConfigured)
+        assertNull(mirrorStore.read())
+        assertFalse(mirrorFile.exists())
+        assertEquals(2, evictCount)
     }
 
     private suspend fun <T> ReceiveTurbine<T>.awaitMatching(

@@ -1,5 +1,7 @@
 package com.cleangoal.app.feature.settings
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -21,6 +23,8 @@ import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.ContentPaste
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Dns
+import androidx.compose.material.icons.outlined.FileDownload
+import androidx.compose.material.icons.outlined.FileUpload
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -49,6 +53,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -56,7 +61,10 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.cleangoal.app.core.network.DataSourceConfig
 import com.cleangoal.app.core.network.DataSourceEndpoints
+import java.io.IOException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -70,6 +78,7 @@ fun DataSourceConfigScreen(
     val isDark = colorScheme.background.luminance() < 0.25f
     val snackbarHostState = remember { SnackbarHostState() }
     val clipboardManager = LocalClipboardManager.current
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
     var initializedFromPrefs by rememberSaveable { mutableStateOf(false) }
@@ -78,6 +87,7 @@ fun DataSourceConfigScreen(
     var webInput by rememberSaveable { mutableStateOf(savedEndpoints.webBaseUrl) }
     var validationError by rememberSaveable { mutableStateOf<String?>(null) }
     var showImportDialog by rememberSaveable { mutableStateOf(false) }
+    var isSaving by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(savedEndpoints) {
         if (!initializedFromPrefs && savedEndpoints.isConfigured) {
@@ -85,6 +95,98 @@ fun DataSourceConfigScreen(
             statsInput = savedEndpoints.statsBaseUrl
             webInput = savedEndpoints.webBaseUrl
             initializedFromPrefs = true
+        }
+    }
+
+    val exportFileLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/json"),
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        val candidate = DataSourceEndpoints(
+            feedBaseUrl = feedInput.trim(),
+            statsBaseUrl = statsInput.trim(),
+            webBaseUrl = webInput.trim(),
+        )
+        val hasRealConfig = savedEndpoints.isConfigured || candidate.isConfigured
+        val exportedJson = DataSourceConfig.exportEndpointsJson(candidate)
+        scope.launch {
+            val writeResult = withContext(Dispatchers.IO) {
+                runCatching {
+                    val outputStream = context.contentResolver.openOutputStream(uri)
+                        ?: throw IOException("无法写入所选文件")
+                    outputStream.use { out ->
+                        out.write(exportedJson.toByteArray(Charsets.UTF_8))
+                        out.flush()
+                    }
+                }
+            }
+            writeResult.onSuccess {
+                snackbarHostState.showSnackbar(
+                    if (hasRealConfig) "已导出数据源配置文件" else "已导出示例模板配置文件",
+                )
+            }.onFailure { error ->
+                snackbarHostState.showSnackbar(
+                    error.message?.takeIf { it.isNotBlank() } ?: "导出配置文件失败，请重试",
+                )
+            }
+        }
+    }
+
+    val importFileLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        if (uri == null || isSaving) return@rememberLauncherForActivityResult
+        scope.launch {
+            var snackbarMessage: String? = null
+            isSaving = true
+            try {
+                val rawJsonResult = withContext(Dispatchers.IO) {
+                    runCatching {
+                        val inputStream = context.contentResolver.openInputStream(uri)
+                            ?: throw IOException("无法读取所选文件")
+                        inputStream.bufferedReader(Charsets.UTF_8).use { reader ->
+                            reader.readText()
+                        }
+                    }
+                }
+                val rawJson = rawJsonResult.getOrNull()
+                if (rawJson == null) {
+                    val message = rawJsonResult.exceptionOrNull()?.message?.takeIf { it.isNotBlank() }
+                        ?: "读取配置文件失败"
+                    validationError = message
+                    snackbarMessage = message
+                } else {
+                    val parsedResult = DataSourceConfig.parseEndpointsJson(rawJson)
+                    val parsed = parsedResult.getOrNull()
+                    if (parsed == null) {
+                        val message = parsedResult.exceptionOrNull()?.message?.takeIf { it.isNotBlank() }
+                            ?: "配置文件格式无效"
+                        validationError = message
+                        snackbarMessage = message
+                    } else {
+                        val saveResult = viewModel.saveDataSourceEndpoints(
+                            feedRaw = parsed.feedBaseUrl,
+                            statsRaw = parsed.statsBaseUrl,
+                            webRaw = parsed.webBaseUrl,
+                        )
+                        saveResult.onSuccess { saved ->
+                            feedInput = saved.feedBaseUrl
+                            statsInput = saved.statsBaseUrl
+                            webInput = saved.webBaseUrl
+                            initializedFromPrefs = true
+                            validationError = null
+                            onBack()
+                        }.onFailure { error ->
+                            val message = error.message?.takeIf { it.isNotBlank() } ?: "保存数据源配置失败"
+                            validationError = message
+                            snackbarMessage = message
+                        }
+                    }
+                }
+            } finally {
+                isSaving = false
+            }
+            snackbarMessage?.let { snackbarHostState.showSnackbar(it) }
         }
     }
 
@@ -169,7 +271,7 @@ fun DataSourceConfigScreen(
                             )
                             Spacer(modifier = Modifier.height(2.dp))
                             Text(
-                                text = "应用不内置任何第三方商业站点地址，所填接口仅保存在本机 DataStore。",
+                                text = "应用不内置任何第三方商业站点地址，所填接口保存在本机双层持久化存储中，覆盖更新版本后自动保留。",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = colorScheme.onSurfaceVariant,
                             )
@@ -237,22 +339,35 @@ fun DataSourceConfigScreen(
                         }
 
                         Button(
+                            enabled = !isSaving,
                             onClick = {
-                                val result = viewModel.saveDataSourceEndpoints(
-                                    feedRaw = feedInput,
-                                    statsRaw = statsInput,
-                                    webRaw = webInput,
-                                )
-                                result.onSuccess {
-                                    validationError = null
-                                    onBack()
-                                }.onFailure { error ->
-                                    validationError = error.message ?: "配置无效，请检查地址"
+                                if (isSaving) return@Button
+                                scope.launch {
+                                    isSaving = true
+                                    try {
+                                        val result = viewModel.saveDataSourceEndpoints(
+                                            feedRaw = feedInput,
+                                            statsRaw = statsInput,
+                                            webRaw = webInput,
+                                        )
+                                        result.onSuccess { saved ->
+                                            feedInput = saved.feedBaseUrl
+                                            statsInput = saved.statsBaseUrl
+                                            webInput = saved.webBaseUrl
+                                            initializedFromPrefs = true
+                                            validationError = null
+                                            onBack()
+                                        }.onFailure { error ->
+                                            validationError = error.message ?: "配置无效，请检查地址"
+                                        }
+                                    } finally {
+                                        isSaving = false
+                                    }
                                 }
                             },
                             modifier = Modifier.fillMaxWidth(),
                         ) {
-                            Text("保存并生效")
+                            Text(if (isSaving) "正在保存…" else "保存并生效")
                         }
 
                         Row(
@@ -260,6 +375,7 @@ fun DataSourceConfigScreen(
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
                             OutlinedButton(
+                                enabled = !isSaving,
                                 onClick = { showImportDialog = true },
                                 modifier = Modifier.weight(1f),
                             ) {
@@ -272,6 +388,7 @@ fun DataSourceConfigScreen(
                                 Text("导入 JSON")
                             }
                             OutlinedButton(
+                                enabled = !isSaving,
                                 onClick = {
                                     val exported = DataSourceConfig.exportEndpointsJson(
                                         DataSourceEndpoints(
@@ -303,16 +420,67 @@ fun DataSourceConfigScreen(
                             }
                         }
 
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            OutlinedButton(
+                                enabled = !isSaving,
+                                onClick = {
+                                    importFileLauncher.launch(
+                                        arrayOf("application/json", "text/plain", "*/*"),
+                                    )
+                                },
+                                modifier = Modifier.weight(1f),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.FileUpload,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text("导入文件")
+                            }
+                            OutlinedButton(
+                                enabled = !isSaving,
+                                onClick = {
+                                    exportFileLauncher.launch("cleangoal-datasource.json")
+                                },
+                                modifier = Modifier.weight(1f),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.FileDownload,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text("导出文件")
+                            }
+                        }
+
                         if (savedEndpoints.isConfigured) {
                             OutlinedButton(
+                                enabled = !isSaving,
                                 onClick = {
-                                    viewModel.clearDataSourceEndpoints()
-                                    feedInput = ""
-                                    statsInput = ""
-                                    webInput = ""
-                                    validationError = null
+                                    if (isSaving) return@OutlinedButton
                                     scope.launch {
-                                        snackbarHostState.showSnackbar("已清空数据源配置")
+                                        var snackbarMessage: String? = null
+                                        isSaving = true
+                                        try {
+                                            val clearResult = viewModel.clearDataSourceEndpoints()
+                                            clearResult.onSuccess {
+                                                feedInput = ""
+                                                statsInput = ""
+                                                webInput = ""
+                                                validationError = null
+                                                snackbarMessage = "已清空数据源配置"
+                                            }.onFailure { error ->
+                                                validationError = error.message ?: "清空数据源配置失败"
+                                            }
+                                        } finally {
+                                            isSaving = false
+                                        }
+                                        snackbarMessage?.let { snackbarHostState.showSnackbar(it) }
                                     }
                                 },
                                 modifier = Modifier.fillMaxWidth(),
@@ -356,7 +524,7 @@ fun DataSourceConfigScreen(
                             color = colorScheme.onSurface,
                         )
                         Text(
-                            text = "所有接口均要求使用 HTTPS 协议，保存后立即在资讯、比赛、主队与数据页热生效，无需重启应用。",
+                            text = "所有接口均要求使用 HTTPS 协议，保存后立即在资讯、比赛、主队与数据页热生效；配置会同步写入本机双层持久化存储，覆盖更新版本后自动保留，也可通过「导出文件 / 导入文件」完成换机或卸载重装后的快速迁移。",
                             style = MaterialTheme.typography.bodySmall,
                             color = colorScheme.onSurfaceVariant,
                         )
@@ -385,7 +553,7 @@ fun DataSourceConfigScreen(
         var importError by rememberSaveable { mutableStateOf<String?>(null) }
 
         AlertDialog(
-            onDismissRequest = { showImportDialog = false },
+            onDismissRequest = { if (!isSaving) showImportDialog = false },
             title = { Text("导入数据源 JSON") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -413,31 +581,48 @@ fun DataSourceConfigScreen(
             },
             confirmButton = {
                 TextButton(
+                    enabled = !isSaving,
                     onClick = {
+                        if (isSaving) return@TextButton
                         DataSourceConfig.parseEndpointsJson(jsonInput)
                             .onSuccess { endpoints ->
-                                feedInput = endpoints.feedBaseUrl
-                                statsInput = endpoints.statsBaseUrl
-                                webInput = endpoints.webBaseUrl
-                                validationError = null
-                                showImportDialog = false
-                                viewModel.saveDataSourceEndpoints(
-                                    feedRaw = endpoints.feedBaseUrl,
-                                    statsRaw = endpoints.statsBaseUrl,
-                                    webRaw = endpoints.webBaseUrl,
-                                )
-                                onBack()
+                                scope.launch {
+                                    isSaving = true
+                                    try {
+                                        val saveResult = viewModel.saveDataSourceEndpoints(
+                                            feedRaw = endpoints.feedBaseUrl,
+                                            statsRaw = endpoints.statsBaseUrl,
+                                            webRaw = endpoints.webBaseUrl,
+                                        )
+                                        saveResult.onSuccess { saved ->
+                                            feedInput = saved.feedBaseUrl
+                                            statsInput = saved.statsBaseUrl
+                                            webInput = saved.webBaseUrl
+                                            initializedFromPrefs = true
+                                            validationError = null
+                                            showImportDialog = false
+                                            onBack()
+                                        }.onFailure { error ->
+                                            importError = error.message ?: "保存数据源配置失败"
+                                        }
+                                    } finally {
+                                        isSaving = false
+                                    }
+                                }
                             }
                             .onFailure { error ->
                                 importError = error.message ?: "JSON 格式无效"
                             }
                     },
                 ) {
-                    Text("导入并保存")
+                    Text(if (isSaving) "保存中…" else "导入并保存")
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showImportDialog = false }) {
+                TextButton(
+                    enabled = !isSaving,
+                    onClick = { showImportDialog = false },
+                ) {
                     Text("取消")
                 }
             },

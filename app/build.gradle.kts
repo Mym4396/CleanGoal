@@ -68,6 +68,29 @@ android {
         }
     }
 
+    if (!hasReleaseSigning) {
+        project.gradle.taskGraph.whenReady {
+            val runningReleaseTask = allTasks.any { task ->
+                task.project.path == project.path &&
+                    task.name.contains("Release", ignoreCase = true)
+            }
+            if (runningReleaseTask) {
+                project.logger.warn(
+                    "\n" +
+                        "========================================================================\n" +
+                        "[CleanGoal WARNING] Release signing keystore is NOT configured!\n" +
+                        "Falling back to the local debug keystore. Installing an APK signed with a\n" +
+                        "different certificate over an existing Release install will fail with\n" +
+                        "INSTALL_FAILED_UPDATE_INCOMPATIBLE, forcing uninstall+reinstall and\n" +
+                        "wiping local data-source config and preferences.\n" +
+                        "Provide RELEASE_STORE_FILE, RELEASE_STORE_PASSWORD, RELEASE_KEY_ALIAS,\n" +
+                        "and RELEASE_KEY_PASSWORD via Gradle properties or environment variables.\n" +
+                        "========================================================================",
+                )
+            }
+        }
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
