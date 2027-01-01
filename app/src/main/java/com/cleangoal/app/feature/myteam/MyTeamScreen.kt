@@ -27,9 +27,11 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -78,6 +80,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.cleangoal.app.core.navigation.Routes
 import com.cleangoal.app.core.network.DataSourceConfig
 import com.cleangoal.app.core.theme.LocalCleanGoalColors
 import com.cleangoal.app.core.theme.LocalFeedCardStyle
@@ -91,10 +94,14 @@ import com.cleangoal.app.core.ui.LocalDataSaverMode
 import com.cleangoal.app.core.ui.LocalFloatingNavBarBottomPadding
 import com.cleangoal.app.core.ui.MatchRowShimmerPlaceholder
 import com.cleangoal.app.core.ui.NewsItemShimmerPlaceholder
+import com.cleangoal.app.core.ui.ObserveTabReselect
 import com.cleangoal.app.core.ui.CleanGoalMotion
 import com.cleangoal.app.core.ui.PureSegmentedPillBar
 import com.cleangoal.app.core.ui.SafeAsyncImage
 import com.cleangoal.app.core.ui.ShimmerBox
+import com.cleangoal.app.core.ui.TabReselectAction
+import com.cleangoal.app.core.ui.decideTabReselectAction
+import com.cleangoal.app.core.ui.rememberTabAutoScrollController
 import com.cleangoal.app.domain.filter.DateTimeUtils
 import com.cleangoal.app.domain.model.MatchStatus
 import com.cleangoal.app.domain.model.MatchSummary
@@ -118,6 +125,62 @@ fun MyTeamScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val bottomPadding = LocalFloatingNavBarBottomPadding.current
     val colorScheme = MaterialTheme.colorScheme
+    val activeHubListState = rememberLazyListState()
+    val pickerListState = rememberLazyListState()
+    val autoScrollController = rememberTabAutoScrollController()
+
+    LaunchedEffect(state.hasPrimaryTeam) {
+        autoScrollController.cancel()
+    }
+
+    ObserveTabReselect(route = Routes.MyTeam) {
+        if (state.isLoadingPreferences || state.isSwitcherOpen) return@ObserveTabReselect
+        if (state.hasPrimaryTeam) {
+            val action = decideTabReselectAction(
+                firstVisibleItemIndex = activeHubListState.firstVisibleItemIndex,
+                firstVisibleItemScrollOffset = activeHubListState.firstVisibleItemScrollOffset,
+                canScrollBackward = activeHubListState.canScrollBackward,
+                canScrollForward = activeHubListState.canScrollForward,
+                targetTopIndex = 0,
+                topBarHeightOffset = 0f,
+                isAutoScrollingToTop = autoScrollController.isAutoScrollingToTop,
+                isRefreshing = state.isRefreshing || state.isInitialLoading,
+                hasScrollableItems = true,
+            )
+            when (action) {
+                TabReselectAction.SCROLL_TO_TOP -> autoScrollController.scrollToTop(
+                    listState = activeHubListState,
+                    targetIndex = 0,
+                )
+                TabReselectAction.REFRESH -> viewModel.refresh()
+                TabReselectAction.IGNORE -> Unit
+            }
+        } else {
+            val action = decideTabReselectAction(
+                firstVisibleItemIndex = pickerListState.firstVisibleItemIndex,
+                firstVisibleItemScrollOffset = pickerListState.firstVisibleItemScrollOffset,
+                canScrollBackward = pickerListState.canScrollBackward,
+                canScrollForward = pickerListState.canScrollForward,
+                targetTopIndex = 0,
+                topBarHeightOffset = 0f,
+                isAutoScrollingToTop = autoScrollController.isAutoScrollingToTop,
+                isRefreshing = state.isSearchingTeams,
+                hasScrollableItems = true,
+            )
+            when (action) {
+                TabReselectAction.SCROLL_TO_TOP -> autoScrollController.scrollToTop(
+                    listState = pickerListState,
+                    targetIndex = 0,
+                )
+                TabReselectAction.REFRESH -> {
+                    if (!state.searchError.isNullOrBlank()) {
+                        viewModel.retrySearch()
+                    }
+                }
+                TabReselectAction.IGNORE -> Unit
+            }
+        }
+    }
 
     val dataSourceRevision by DataSourceConfig.revision.collectAsStateWithLifecycle()
     var lastHandledRevision by remember { mutableLongStateOf(dataSourceRevision) }
@@ -181,6 +244,7 @@ fun MyTeamScreen(
                             onSelectTeam = viewModel::selectPrimaryTeam,
                             bottomPadding = bottomPadding,
                             showWelcomeHeader = true,
+                            listState = pickerListState,
                         )
                     }
                 }
@@ -189,6 +253,7 @@ fun MyTeamScreen(
                     ActiveMyTeamHub(
                         state = state,
                         bottomPadding = bottomPadding,
+                        listState = activeHubListState,
                         onRefresh = viewModel::refresh,
                         onRetryHub = viewModel::retryHub,
                         onOpenSwitcher = viewModel::openSwitcher,
@@ -229,6 +294,7 @@ fun MyTeamScreen(
 private fun ActiveMyTeamHub(
     state: MyTeamUiState,
     bottomPadding: androidx.compose.ui.unit.Dp,
+    listState: LazyListState,
     onRefresh: () -> Unit,
     onRetryHub: () -> Unit,
     onOpenSwitcher: () -> Unit,
@@ -250,6 +316,7 @@ private fun ActiveMyTeamHub(
             .statusBarsPadding(),
     ) {
         LazyColumn(
+            state = listState,
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(
                 top = 12.dp,

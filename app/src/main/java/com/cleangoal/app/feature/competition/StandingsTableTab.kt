@@ -18,6 +18,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ExpandLess
@@ -64,6 +66,7 @@ fun StandingsTableTab(
     onTeamClick: (String) -> Unit,
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
+    listState: LazyListState = rememberLazyListState(),
 ) {
     when (standingsState) {
         is UiState.Loading -> LoadingView(message = "正在加载积分榜…", modifier = modifier)
@@ -83,6 +86,7 @@ fun StandingsTableTab(
             val isDark = colorScheme.background.luminance() < 0.25f
 
             LazyColumn(
+                state = listState,
                 modifier = modifier.fillMaxSize(),
                 contentPadding = PaddingValues(
                     start = 12.dp,

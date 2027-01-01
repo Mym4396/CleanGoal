@@ -14,8 +14,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -74,12 +76,14 @@ fun TeamPickerContent(
     showWelcomeHeader: Boolean = true,
     headerSlot: (@Composable () -> Unit)? = null,
     modifier: Modifier = Modifier,
+    listState: LazyListState = rememberLazyListState(),
 ) {
     val keyboardController = LocalSoftwareKeyboardController.current
     val filteredClubs = MyTeamUiState.filterClubsByLeague(popularClubs, selectedLeague)
     val clubRows = filteredClubs.chunked(3)
 
     LazyColumn(
+        state = listState,
         modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(
             top = 8.dp,

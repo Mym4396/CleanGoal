@@ -71,6 +71,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.cleangoal.app.core.navigation.Routes
 import com.cleangoal.app.core.network.DataSourceConfig
 import com.cleangoal.app.core.preferences.FeedCardStyle
 import com.cleangoal.app.core.theme.LocalFeedCardStyle
@@ -84,9 +85,13 @@ import com.cleangoal.app.core.ui.LocalAutoHideTopBarOnScroll
 import com.cleangoal.app.core.ui.LocalCurrentDestination
 import com.cleangoal.app.core.ui.LocalFloatingNavBarBottomPadding
 import com.cleangoal.app.core.ui.MatchRowShimmerPlaceholder
+import com.cleangoal.app.core.ui.ObserveTabReselect
 import com.cleangoal.app.core.ui.PureCapsuleTabStrip
+import com.cleangoal.app.core.ui.TabReselectAction
 import com.cleangoal.app.core.ui.TopBarCollapseMath
 import com.cleangoal.app.core.ui.collapsibleTopBarContainerHeight
+import com.cleangoal.app.core.ui.decideTabReselectAction
+import com.cleangoal.app.core.ui.rememberTabAutoScrollController
 import com.cleangoal.app.core.ui.CleanGoalMotion
 import com.cleangoal.app.core.ui.PureFloatingIconButton
 import com.cleangoal.app.core.ui.UiState
@@ -126,6 +131,7 @@ fun MatchesScreen(
     val colorScheme = MaterialTheme.colorScheme
     val pureColors = LocalCleanGoalColors.current
     val coroutineScope = rememberCoroutineScope()
+    val autoScrollController = rememberTabAutoScrollController()
     val listStates = remember { mutableStateMapOf<String, LazyListState>() }
     val today = remember { LocalDate.now() }
     val autoHideTopBarEnabled = LocalAutoHideTopBarOnScroll.current
@@ -197,6 +203,10 @@ fun MatchesScreen(
         pageCount = { uiState.tabs.size.coerceAtLeast(1) },
     )
 
+    LaunchedEffect(pagerState.currentPage) {
+        autoScrollController.cancel()
+    }
+
     // Align pager once tabs finish loading if the default tab ("足球") isn't at index 0.
     var initializedTabOrder by remember { mutableStateOf<List<String>>(emptyList()) }
     LaunchedEffect(tabIds) {
@@ -239,6 +249,37 @@ fun MatchesScreen(
                 activeGroups.isNotEmpty() &&
                 abs(activeListState.firstVisibleItemIndex - activeTodayIndex) > 3
         }
+    }
+
+    val handleActiveMatchesTabReselect: () -> Unit = {
+        val activeMatchesState = activePageState?.matchesState ?: uiState.matchesState
+        val hasScrollableItems = activeGroups.isNotEmpty() && activeListState != null
+        val isLoadingInitial = uiState.tabs.isEmpty() || activeMatchesState is UiState.Loading
+        val topBarOffset = if (autoHideTopBarEnabled) topBarScrollBehavior.state.heightOffset else 0f
+        val action = decideTabReselectAction(
+            firstVisibleItemIndex = activeListState?.firstVisibleItemIndex ?: 0,
+            firstVisibleItemScrollOffset = activeListState?.firstVisibleItemScrollOffset ?: 0,
+            canScrollBackward = activeListState?.canScrollBackward ?: false,
+            canScrollForward = activeListState?.canScrollForward ?: false,
+            targetTopIndex = if (hasScrollableItems) activeTodayIndex else 0,
+            topBarHeightOffset = topBarOffset,
+            isAutoScrollingToTop = autoScrollController.isAutoScrollingToTop,
+            isRefreshing = uiState.isRefreshing || isLoadingInitial,
+            hasScrollableItems = hasScrollableItems,
+        )
+        when (action) {
+            TabReselectAction.SCROLL_TO_TOP -> autoScrollController.scrollToTop(
+                listState = activeListState.takeIf { hasScrollableItems },
+                targetIndex = activeTodayIndex,
+                topBarState = topBarScrollBehavior.state,
+            )
+            TabReselectAction.REFRESH -> viewModel.refresh()
+            TabReselectAction.IGNORE -> Unit
+        }
+    }
+
+    ObserveTabReselect(route = Routes.Matches) {
+        handleActiveMatchesTabReselect()
     }
 
     Box(
@@ -350,17 +391,7 @@ fun MatchesScreen(
                             onSelect = { idx ->
                                 val targetId = tabIds.getOrNull(idx) ?: return@PureCapsuleTabStrip
                                 if (idx == selectedTabIndex) {
-                                    val currentState = listStates[targetId]
-                                    coroutineScope.launch {
-                                        if (currentState != null &&
-                                            activeGroups.isNotEmpty() &&
-                                            abs(currentState.firstVisibleItemIndex - activeTodayIndex) > 1
-                                        ) {
-                                            currentState.animateScrollToItem(activeTodayIndex)
-                                        } else {
-                                            viewModel.refresh()
-                                        }
-                                    }
+                                    handleActiveMatchesTabReselect()
                                 } else {
                                     viewModel.ensureTabLoaded(targetId)
                                     coroutineScope.launch { pagerState.animateScrollToPage(idx) }
@@ -395,12 +426,13 @@ fun MatchesScreen(
                     MatchesLoadingSkeleton(bottomPadding = floatingNavBottomPadding + 12.dp)
                 }
             } else {
-                HorizontalPager(
-                    state = pagerState,
-                    beyondViewportPageCount = 1,
-                    key = { idx -> uiState.tabs.getOrNull(idx)?.id ?: idx },
-                    modifier = Modifier.weight(1f),
-                ) { pageIndex ->
+                Box(modifier = Modifier.weight(1f)) {
+                    HorizontalPager(
+                        state = pagerState,
+                        beyondViewportPageCount = 1,
+                        key = { idx -> uiState.tabs.getOrNull(idx)?.id ?: idx },
+                        modifier = Modifier.fillMaxSize(),
+                    ) { pageIndex ->
                     val tab = uiState.tabs.getOrNull(pageIndex) ?: return@HorizontalPager
                     val pageState = uiState.tabStates[tab.id]
                     val resolvedMatchesState = pageState?.matchesState
@@ -640,6 +672,43 @@ fun MatchesScreen(
                         }
                     }
                 }
+
+                    // Non-layout-shifting floating refresh micro-pill so bottom-bar & top-bar
+                    // refreshes give clear feedback without interfering with upward history preload.
+                    androidx.compose.animation.AnimatedVisibility(
+                        visible = uiState.isRefreshing && activePageState?.isLoadingEarlier != true,
+                        enter = fadeIn(CleanGoalMotion.effectsEnter(150)) +
+                            slideInVertically(CleanGoalMotion.effectsEnter(180)) { -it },
+                        exit = fadeOut(CleanGoalMotion.effectsExit(140)) +
+                            slideOutVertically(CleanGoalMotion.effectsExit(150)) { -it },
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .padding(top = 8.dp),
+                    ) {
+                        Surface(
+                            shape = RoundedCornerShape(999.dp),
+                            color = colorScheme.surfaceContainerHigh.copy(alpha = 0.94f),
+                            shadowElevation = 3.dp,
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(12.dp),
+                                    strokeWidth = 1.8.dp,
+                                    color = colorScheme.primary,
+                                )
+                                Text(
+                                    text = "正在刷新赛程…",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
+                }
             }
         }
 
@@ -657,9 +726,11 @@ fun MatchesScreen(
             Surface(
                 onClick = {
                     val currentState = listStates[activeTabId] ?: return@Surface
-                    coroutineScope.launch {
-                        currentState.animateScrollToItem(activeTodayIndex)
-                    }
+                    autoScrollController.scrollToTop(
+                        listState = currentState,
+                        targetIndex = activeTodayIndex,
+                        topBarState = topBarScrollBehavior.state,
+                    )
                 },
                 shape = RoundedCornerShape(999.dp),
                 color = colorScheme.primaryContainer,

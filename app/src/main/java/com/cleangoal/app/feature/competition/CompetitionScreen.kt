@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -42,6 +43,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -54,6 +56,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.cleangoal.app.core.navigation.Routes
 import com.cleangoal.app.core.network.DataSourceConfig
 import com.cleangoal.app.core.theme.LocalCleanGoalColors
 import com.cleangoal.app.core.theme.tabular
@@ -61,11 +64,17 @@ import com.cleangoal.app.core.ui.CapsuleTabItem
 import com.cleangoal.app.core.ui.LocalAutoHideTopBarOnScroll
 import com.cleangoal.app.core.ui.LocalCurrentDestination
 import com.cleangoal.app.core.ui.LocalFloatingNavBarBottomPadding
+import com.cleangoal.app.core.ui.ObserveTabReselect
 import com.cleangoal.app.core.ui.PureCapsuleTabStrip
+import com.cleangoal.app.core.ui.TabReselectAction
 import com.cleangoal.app.core.ui.TopBarCollapseMath
+import com.cleangoal.app.core.ui.UiState
 import com.cleangoal.app.core.ui.collapsibleTopBarContainerHeight
+import com.cleangoal.app.core.ui.decideTabReselectAction
+import com.cleangoal.app.core.ui.rememberTabAutoScrollController
 import com.cleangoal.app.core.ui.PureFloatingIconButton
 import com.cleangoal.app.core.ui.PureSegmentedPillBar
+import com.cleangoal.app.domain.model.CompetitionSchedule
 import kotlinx.coroutines.launch
 
 private val COMPETITION_SUB_TABS = listOf("积分榜", "射手榜", "助攻榜", "赛程")
@@ -88,6 +97,8 @@ fun CompetitionScreen(
     val colorScheme = MaterialTheme.colorScheme
     val pureColors = LocalCleanGoalColors.current
     val coroutineScope = rememberCoroutineScope()
+    val autoScrollController = rememberTabAutoScrollController()
+    val listStates = remember { mutableStateMapOf<String, LazyListState>() }
     var showSeasonMenu by remember { mutableStateOf(false) }
     val autoHideTopBarEnabled = LocalAutoHideTopBarOnScroll.current
     val currentDestination = LocalCurrentDestination.current
@@ -167,6 +178,10 @@ fun CompetitionScreen(
         },
     )
 
+    LaunchedEffect(pagerState.currentPage) {
+        autoScrollController.cancel()
+    }
+
     // Keep pager anchored to the active league when favorite pinning reorders competitions.
     var lastCompOrder by remember { mutableStateOf<List<String>>(emptyList()) }
     LaunchedEffect(competitionIds) {
@@ -232,6 +247,64 @@ fun CompetitionScreen(
     } else {
         (pagerState.currentPage + pagerState.currentPageOffsetFraction)
             .coerceIn(0f, COMPETITION_SUB_TABS.lastIndex.toFloat())
+    }
+
+    val handleActivePageReselect: () -> Unit = {
+        val activeCompId = if (useChainedPager) {
+            uiState.competitions.getOrNull(currentCompIndex)?.competitionId ?: uiState.selectedCompetitionId
+        } else {
+            uiState.selectedCompetitionId
+        }
+        val activePageKey = "${activeCompId}_$currentSubTabIndex"
+        val activeListState = listStates[activePageKey]
+        val activePageData = uiState.competitionPages[activeCompId]
+        val activeSubState: UiState<*> = when (currentSubTabIndex) {
+            0 -> activePageData?.standingsState ?: uiState.standingsState.takeIf { !useChainedPager } ?: UiState.Loading
+            1 -> activePageData?.goalsRankingState ?: uiState.goalsRankingState.takeIf { !useChainedPager } ?: UiState.Loading
+            2 -> activePageData?.assistsRankingState ?: uiState.assistsRankingState.takeIf { !useChainedPager } ?: UiState.Loading
+            else -> activePageData?.scheduleState ?: uiState.scheduleState.takeIf { !useChainedPager } ?: UiState.Loading
+        }
+        val hasScrollableItems = when (activeSubState) {
+            is UiState.Success -> {
+                val data = activeSubState.data
+                val nonEmpty = when (data) {
+                    is CompetitionSchedule -> data.matches.isNotEmpty()
+                    else -> true
+                }
+                nonEmpty && activeListState != null
+            }
+            else -> false
+        }
+        val isSubLoading = activeSubState is UiState.Loading ||
+            (currentSubTabIndex == 3 && activePageData?.isSwitchingRound == true)
+        val topBarOffset = if (autoHideTopBarEnabled) topBarScrollBehavior.state.heightOffset else 0f
+        val action = decideTabReselectAction(
+            firstVisibleItemIndex = activeListState?.firstVisibleItemIndex ?: 0,
+            firstVisibleItemScrollOffset = activeListState?.firstVisibleItemScrollOffset ?: 0,
+            canScrollBackward = activeListState?.canScrollBackward ?: false,
+            canScrollForward = activeListState?.canScrollForward ?: false,
+            targetTopIndex = 0,
+            topBarHeightOffset = topBarOffset,
+            isAutoScrollingToTop = autoScrollController.isAutoScrollingToTop,
+            isRefreshing = uiState.isRefreshing || isSubLoading,
+            hasScrollableItems = hasScrollableItems,
+        )
+        when (action) {
+            TabReselectAction.SCROLL_TO_TOP -> autoScrollController.scrollToTop(
+                listState = activeListState.takeIf { hasScrollableItems },
+                targetIndex = 0,
+                topBarState = topBarScrollBehavior.state,
+            )
+            TabReselectAction.REFRESH -> viewModel.refresh()
+            TabReselectAction.IGNORE -> Unit
+        }
+    }
+
+    ObserveTabReselect(
+        route = Routes.DataHub,
+        enabled = isTopLevelTab,
+    ) {
+        handleActivePageReselect()
     }
 
     Column(
@@ -393,13 +466,17 @@ fun CompetitionScreen(
                         items = capsuleItems,
                         selectedIndex = currentCompIndex,
                         onSelect = { targetCompIdx ->
-                            val targetFlat = CompetitionPagerMath.flatPageFor(targetCompIdx, currentSubTabIndex)
-                            val targetComp = uiState.competitions.getOrNull(targetCompIdx)
-                            if (targetComp != null) {
-                                viewModel.ensureCompetitionLoaded(targetComp.competitionId)
-                            }
-                            coroutineScope.launch {
-                                pagerState.animateScrollToPage(targetFlat)
+                            if (targetCompIdx == currentCompIndex) {
+                                handleActivePageReselect()
+                            } else {
+                                val targetFlat = CompetitionPagerMath.flatPageFor(targetCompIdx, currentSubTabIndex)
+                                val targetComp = uiState.competitions.getOrNull(targetCompIdx)
+                                if (targetComp != null) {
+                                    viewModel.ensureCompetitionLoaded(targetComp.competitionId)
+                                }
+                                coroutineScope.launch {
+                                    pagerState.animateScrollToPage(targetFlat)
+                                }
                             }
                         },
                         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
@@ -414,13 +491,17 @@ fun CompetitionScreen(
             selectedIndex = currentSubTabIndex,
             pagePosition = subTabFloatPosition,
             onSelect = { targetSubIdx ->
-                val targetFlat = if (useChainedPager) {
-                    CompetitionPagerMath.flatPageFor(currentCompIndex, targetSubIdx)
+                if (targetSubIdx == currentSubTabIndex) {
+                    handleActivePageReselect()
                 } else {
-                    targetSubIdx
-                }
-                coroutineScope.launch {
-                    pagerState.animateScrollToPage(targetFlat)
+                    val targetFlat = if (useChainedPager) {
+                        CompetitionPagerMath.flatPageFor(currentCompIndex, targetSubIdx)
+                    } else {
+                        targetSubIdx
+                    }
+                    coroutineScope.launch {
+                        pagerState.animateScrollToPage(targetFlat)
+                    }
                 }
             },
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
@@ -457,37 +538,42 @@ fun CompetitionScreen(
                     flatPage
                 }
                 val pageData = uiState.competitionPages[compId]
+                val pageListState = listStates.getOrPut("${compId}_$subIdx") { LazyListState() }
 
                 when (subIdx) {
                     0 -> StandingsTableTab(
-                        standingsState = pageData?.standingsState ?: uiState.standingsState.takeIf { !useChainedPager } ?: com.cleangoal.app.core.ui.UiState.Loading,
+                        standingsState = pageData?.standingsState ?: uiState.standingsState.takeIf { !useChainedPager } ?: UiState.Loading,
                         bottomContentPadding = bottomContentPadding,
                         onTeamClick = onTeamClick,
                         onRetry = { viewModel.retryStandingsFor(compId) },
+                        listState = pageListState,
                     )
                     1 -> PlayerRankingsTab(
-                        rankingState = pageData?.goalsRankingState ?: uiState.goalsRankingState.takeIf { !useChainedPager } ?: com.cleangoal.app.core.ui.UiState.Loading,
+                        rankingState = pageData?.goalsRankingState ?: uiState.goalsRankingState.takeIf { !useChainedPager } ?: UiState.Loading,
                         metricLabel = "进球",
                         bottomContentPadding = bottomContentPadding,
                         onPlayerClick = onPlayerClick,
                         onTeamClick = onTeamClick,
                         onRetry = { viewModel.retryGoalsRankingFor(compId) },
+                        listState = pageListState,
                     )
                     2 -> PlayerRankingsTab(
-                        rankingState = pageData?.assistsRankingState ?: uiState.assistsRankingState.takeIf { !useChainedPager } ?: com.cleangoal.app.core.ui.UiState.Loading,
+                        rankingState = pageData?.assistsRankingState ?: uiState.assistsRankingState.takeIf { !useChainedPager } ?: UiState.Loading,
                         metricLabel = "助攻",
                         bottomContentPadding = bottomContentPadding,
                         onPlayerClick = onPlayerClick,
                         onTeamClick = onTeamClick,
                         onRetry = { viewModel.retryAssistsRankingFor(compId) },
+                        listState = pageListState,
                     )
                     3 -> ScheduleFixturesTab(
-                        scheduleState = pageData?.scheduleState ?: uiState.scheduleState.takeIf { !useChainedPager } ?: com.cleangoal.app.core.ui.UiState.Loading,
+                        scheduleState = pageData?.scheduleState ?: uiState.scheduleState.takeIf { !useChainedPager } ?: UiState.Loading,
                         isSwitchingRound = pageData?.isSwitchingRound ?: false,
                         bottomContentPadding = bottomContentPadding,
                         onSelectRound = { roundIdx -> viewModel.selectScheduleRoundFor(compId, roundIdx) },
                         onMatchClick = onMatchClick,
                         onRetry = { viewModel.retryScheduleFor(compId) },
+                        listState = pageListState,
                     )
                 }
             }

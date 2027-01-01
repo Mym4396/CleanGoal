@@ -76,6 +76,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.cleangoal.app.core.navigation.Routes
 import com.cleangoal.app.core.network.DataSourceConfig
 import com.cleangoal.app.core.preferences.FeedCardStyle
 import com.cleangoal.app.core.theme.LocalFeedCardStyle
@@ -86,12 +87,17 @@ import com.cleangoal.app.core.ui.ErrorRetryView
 import com.cleangoal.app.core.ui.LocalAutoHideTopBarOnScroll
 import com.cleangoal.app.core.ui.LocalCurrentDestination
 import com.cleangoal.app.core.ui.LocalFloatingNavBarBottomPadding
+import com.cleangoal.app.core.ui.ObserveTabReselect
 import com.cleangoal.app.core.ui.PureCapsuleTabStrip
 import com.cleangoal.app.core.ui.CleanGoalBrandLogo
 import com.cleangoal.app.core.ui.PureFloatingIconButton
+import com.cleangoal.app.core.ui.TabReselectAction
 import com.cleangoal.app.core.ui.TopBarCollapseMath
 import com.cleangoal.app.core.ui.UiState
 import com.cleangoal.app.core.ui.collapsibleTopBarContainerHeight
+import com.cleangoal.app.core.ui.decideTabReselectAction
+import com.cleangoal.app.core.ui.rememberTabAutoScrollController
+import com.cleangoal.app.core.ui.resetTopBarState
 import com.cleangoal.app.domain.model.NewsArticle
 import com.cleangoal.app.domain.model.NewsTab
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -129,6 +135,11 @@ fun NewsScreen(
     val pagerState = rememberPagerState(pageCount = { newsTabs.size.coerceAtLeast(1) })
     val listStates = remember { mutableStateMapOf<String, LazyListState>() }
     val scope = rememberCoroutineScope()
+    val autoScrollController = rememberTabAutoScrollController()
+
+    LaunchedEffect(pagerState.currentPage) {
+        autoScrollController.cancel()
+    }
     val capsuleItems = remember(newsTabs) {
         newsTabs.map { CapsuleTabItem(id = it.id, label = it.label) }
     }
@@ -179,6 +190,57 @@ fun NewsScreen(
         viewModel.clearSnackbar()
     }
 
+    val handleActiveChannelReselect: (NewsTab?) -> Unit = { tab ->
+        val topBarOffset = if (autoHideTopBarEnabled) topBarScrollBehavior.state.heightOffset else 0f
+        if (tab == null) {
+            val action = decideTabReselectAction(
+                firstVisibleItemIndex = 0,
+                firstVisibleItemScrollOffset = 0,
+                canScrollBackward = false,
+                canScrollForward = false,
+                targetTopIndex = 0,
+                topBarHeightOffset = topBarOffset,
+                isAutoScrollingToTop = autoScrollController.isAutoScrollingToTop,
+                isRefreshing = uiState.tabsState is UiState.Loading,
+                hasScrollableItems = false,
+            )
+            when (action) {
+                TabReselectAction.SCROLL_TO_TOP -> resetTopBarState(topBarScrollBehavior.state)
+                TabReselectAction.REFRESH -> viewModel.loadTabs()
+                TabReselectAction.IGNORE -> Unit
+            }
+        } else {
+            val feedState = uiState.tabFeeds[tab.id]
+            val listState = listStates[tab.id]
+            val hasScrollableItems = feedState?.status is UiState.Success && listState != null
+            val action = decideTabReselectAction(
+                firstVisibleItemIndex = listState?.firstVisibleItemIndex ?: 0,
+                firstVisibleItemScrollOffset = listState?.firstVisibleItemScrollOffset ?: 0,
+                canScrollBackward = listState?.canScrollBackward ?: false,
+                canScrollForward = listState?.canScrollForward ?: false,
+                targetTopIndex = 0,
+                topBarHeightOffset = topBarOffset,
+                isAutoScrollingToTop = autoScrollController.isAutoScrollingToTop,
+                isRefreshing = feedState?.isRefreshing == true || feedState?.status is UiState.Loading,
+                hasScrollableItems = hasScrollableItems,
+            )
+            when (action) {
+                TabReselectAction.SCROLL_TO_TOP -> autoScrollController.scrollToTop(
+                    listState = listState.takeIf { hasScrollableItems },
+                    targetIndex = 0,
+                    topBarState = topBarScrollBehavior.state,
+                )
+                TabReselectAction.REFRESH -> viewModel.refreshTab(tab)
+                TabReselectAction.IGNORE -> Unit
+            }
+        }
+    }
+
+    ObserveTabReselect(route = Routes.News) {
+        val activeIndex = pagerState.currentPage.coerceIn(0, (newsTabs.size - 1).coerceAtLeast(0))
+        handleActiveChannelReselect(newsTabs.getOrNull(activeIndex))
+    }
+
     Scaffold(
         modifier = modifier
             .fillMaxSize()
@@ -208,15 +270,10 @@ fun NewsScreen(
                 selectedCapsuleIndex = selectedIndex,
                 onSelectCapsule = { index ->
                     val tab = newsTabs.getOrNull(index) ?: return@NewsTopBar
-                    scope.launch {
-                        if (index == selectedIndex) {
-                            val listState = listStates[tab.id]
-                            if (listState != null && listState.firstVisibleItemIndex > 0) {
-                                listState.animateScrollToItem(0)
-                            } else {
-                                viewModel.refreshTab(tab)
-                            }
-                        } else {
+                    if (index == selectedIndex) {
+                        handleActiveChannelReselect(tab)
+                    } else {
+                        scope.launch {
                             pagerState.animateScrollToPage(index)
                         }
                     }

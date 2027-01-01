@@ -64,6 +64,8 @@ import com.cleangoal.app.core.ui.LocalFloatingNavBarBottomPadding
 import com.cleangoal.app.core.ui.LocalFloatingNavBarScrollController
 import com.cleangoal.app.core.ui.LocalHazeState
 import com.cleangoal.app.core.ui.LocalOpenDataSourceConfig
+import com.cleangoal.app.core.ui.LocalTabReselectDispatcher
+import com.cleangoal.app.core.ui.TabReselectDispatcher
 import com.cleangoal.app.core.ui.CleanGoalMotion
 import com.cleangoal.app.core.ui.applyHighRefreshRate
 import com.cleangoal.app.core.ui.convergePendingIconOnStop
@@ -169,6 +171,7 @@ private fun CleanGoalRootShell(
     val currentDestination = backStackEntry?.destination
     val hazeState = remember { HazeState() }
     val scrollController = rememberFloatingNavBarScrollController()
+    val tabReselectDispatcher = remember { TabReselectDispatcher() }
 
     LaunchedEffect(autoHideBottomBarOnScroll) {
         scrollController.autoHideEnabled = autoHideBottomBarOnScroll
@@ -252,6 +255,7 @@ private fun CleanGoalRootShell(
                 launchSingleTop = true
             }
         },
+        LocalTabReselectDispatcher provides tabReselectDispatcher,
     ) {
         Surface(
             modifier = Modifier.fillMaxSize(),
@@ -336,6 +340,8 @@ private fun CleanGoalRootShell(
                                     launchSingleTop = true
                                     restoreState = true
                                 }
+                            } else if (selectedTabIndex >= 0) {
+                                tabReselectDispatcher.dispatch(target)
                             }
                         },
                         hazeState = hazeState,

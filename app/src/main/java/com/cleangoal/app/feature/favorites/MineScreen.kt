@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -55,11 +56,16 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.cleangoal.app.BuildConfig
 import com.cleangoal.app.core.database.FavoriteEntity
+import com.cleangoal.app.core.navigation.Routes
 import com.cleangoal.app.core.preferences.ThemeMode
 import com.cleangoal.app.core.theme.tabular
 import com.cleangoal.app.core.ui.LocalFloatingNavBarBottomPadding
 import com.cleangoal.app.core.ui.CleanGoalBrandLogo
+import com.cleangoal.app.core.ui.ObserveTabReselect
 import com.cleangoal.app.core.ui.SafeAsyncImage
+import com.cleangoal.app.core.ui.TabReselectAction
+import com.cleangoal.app.core.ui.decideTabReselectAction
+import com.cleangoal.app.core.ui.rememberTabAutoScrollController
 
 @Composable
 fun MineScreen(
@@ -76,8 +82,31 @@ fun MineScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val bottomPadding = LocalFloatingNavBarBottomPadding.current
     val colorScheme = MaterialTheme.colorScheme
+    val listState = rememberLazyListState()
+    val autoScrollController = rememberTabAutoScrollController()
+
+    ObserveTabReselect(route = Routes.Mine) {
+        val action = decideTabReselectAction(
+            firstVisibleItemIndex = listState.firstVisibleItemIndex,
+            firstVisibleItemScrollOffset = listState.firstVisibleItemScrollOffset,
+            canScrollBackward = listState.canScrollBackward,
+            canScrollForward = listState.canScrollForward,
+            targetTopIndex = 0,
+            topBarHeightOffset = 0f,
+            isAutoScrollingToTop = autoScrollController.isAutoScrollingToTop,
+            isRefreshing = false,
+            hasScrollableItems = true,
+        )
+        if (action == TabReselectAction.SCROLL_TO_TOP) {
+            autoScrollController.scrollToTop(
+                listState = listState,
+                targetIndex = 0,
+            )
+        }
+    }
 
     LazyColumn(
+        state = listState,
         modifier = Modifier
             .fillMaxSize()
             .background(colorScheme.background)
